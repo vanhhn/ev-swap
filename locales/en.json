@@ -1,0 +1,127 @@
+{
+  "nav": {
+    "home": "Home",
+    "map": "Map",
+    "wallet": "Wallet",
+    "account": "Account"
+  },
+  "login": {
+    "welcome": "Welcome back!",
+    "subtitle": "Sign in to your account",
+    "phoneOrCard": "Phone Number or Card ID",
+    "password": "Password",
+    "loginButton": "Login",
+    "forgotPassword": "Forgot Password?",
+    "noAccount": "Don't have an account?",
+    "signUp": "Sign Up"
+  },
+  "signup": {
+    "createAccount": "Create an Account",
+    "subtitle": "Get started with EV Swap",
+    "fullName": "Full Name",
+    "phoneOrCard": "Phone Number or Card ID",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "signUpButton": "Sign Up",
+    "alreadyHaveAccount": "Already have an account?",
+    "signIn": "Sign In",
+    "errorPasswordsMatch": "Passwords do not match.",
+    "errorFieldsRequired": "All fields are required."
+  },
+  "home": {
+    "remainingRange": "Remaining range: ~{range}km",
+    "swapButton": "Swap Battery Now",
+    "findStation": "Find Station",
+    "history": "History",
+    "payment": "Payment",
+    "support": "Support"
+  },
+  "map": {
+    "nearbyStations": "Nearby Stations"
+  },
+  "history": {
+    "noHistory": "No transaction history yet."
+  },
+  "wallet": {
+    "currentBalance": "Current Balance",
+    "topUp": "Top Up",
+    "withdraw": "Withdraw",
+    "recentActivity": "Recent Activity"
+  },
+  "account": {
+    "personalInfo": "Personal Info",
+    "settings": "Settings",
+    "helpCenter": "Help Center",
+    "preferences": "Preferences",
+    "darkMode": "Dark Mode",
+    "language": "Language",
+    "english": "English",
+    "vietnamese": "Vietnamese",
+    "logout": "Logout"
+  },
+  "station": {
+    "notFound": "Station with ID {id} not found.",
+    "available": "Available",
+    "batteryLevel": "Battery Level",
+    "distance": "Distance",
+    "reserveButton": "Reserve a Battery"
+  },
+  "common": {
+    "back": "Back",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
+  "modals": {
+    "reserve": {
+      "title": "Confirm Reservation",
+      "body": "Would you like to reserve a battery at {station}?",
+      "success": "Reservation confirmed!"
+    },
+    "topup": {
+      "title": "Top Up Wallet"
+    },
+    "withdraw": {
+      "title": "Withdraw Funds"
+    },
+    "common": {
+      "amount": "Amount",
+      "success": "Transaction Successful!"
+    }
+  },
+  "help": {
+    "title": "Help Center",
+    "faq": "Frequently Asked Questions",
+    "q1": {
+      "title": "How do I swap a battery?",
+      "answer": "Find a nearby station on the map, select an available battery, and follow the on-screen instructions at the station to complete the swap."
+    },
+    "q2": {
+      "title": "What are the payment methods?",
+      "answer": "You can pay using your in-app wallet balance or a registered credit/debit card."
+    },
+    "q3": {
+      "title": "How do I top up my wallet?",
+      "answer": "Go to the Wallet screen, tap 'Top Up', enter the desired amount, and confirm the transaction with your payment method."
+    },
+    "contact": {
+      "title": "Contact Us",
+      "phone": "Phone",
+      "email": "Email"
+    }
+  },
+  "personalInfo": {
+    "title": "Personal Info",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone Number",
+    "memberSince": "Member Since",
+    "editButton": "Edit Information",
+    "saveButton": "Save Changes"
+  },
+  "settings": {
+    "notifications": "Notifications",
+    "promo": "Promotional Offers",
+    "reminders": "Swap Reminders",
+    "updates": "App Updates"
+  }
+}
