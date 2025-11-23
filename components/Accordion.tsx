@@ -1,4 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  LayoutAnimation,
+  Platform,
+  UIManager,
+} from "react-native";
+import { useTheme } from "../contexts";
+import { Spacing, FontSizes, FontWeights } from "../theme";
+
+if (
+  Platform.OS === "android" &&
+  UIManager.setLayoutAnimationEnabledExperimental
+) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 interface AccordionItemProps {
   title: string;
@@ -7,41 +25,62 @@ interface AccordionItemProps {
 
 const AccordionItem: React.FC<AccordionItemProps> = ({ title, children }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const { colors } = useTheme();
+
+  const toggleOpen = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsOpen(!isOpen);
+  };
 
   return (
-    <div className="border-b border-gray-200 dark:border-gray-700 last:border-b-0">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex justify-between items-center text-left py-4"
-        aria-expanded={isOpen}
+    <View style={[styles.container, { borderBottomColor: colors.border }]}>
+      <TouchableOpacity
+        onPress={toggleOpen}
+        style={styles.header}
+        activeOpacity={0.7}
       >
-        <span className="font-semibold text-on-surface dark:text-dark-on-surface">{title}</span>
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className={`h-5 w-5 transition-transform duration-300 text-gray-500 ${isOpen ? 'transform rotate-180' : ''}`}
-          viewBox="0 0 20 20"
-          fill="currentColor"
-        >
-          <path
-            fillRule="evenodd"
-            d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-            clipRule="evenodd"
-          />
-        </svg>
-      </button>
-      <div
-        className={`grid transition-all duration-300 ease-in-out ${
-          isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-        }`}
-      >
-        <div className="overflow-hidden">
-            <div className="pb-4 pt-0 text-secondary dark:text-dark-secondary">
-              {children}
-            </div>
-        </div>
-      </div>
-    </div>
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.chevron, { color: colors.textSecondary }]}>
+          {isOpen ? "▲" : "▼"}
+        </Text>
+      </TouchableOpacity>
+      {isOpen && (
+        <View style={styles.content}>
+          <Text style={[styles.contentText, { color: colors.textSecondary }]}>
+            {children}
+          </Text>
+        </View>
+      )}
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    borderBottomWidth: 1,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+  },
+  title: {
+    flex: 1,
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+  },
+  chevron: {
+    fontSize: FontSizes.sm,
+    marginLeft: Spacing.sm,
+  },
+  content: {
+    paddingBottom: Spacing.md,
+  },
+  contentText: {
+    fontSize: FontSizes.sm,
+    lineHeight: 20,
+  },
+});
 
 export default AccordionItem;

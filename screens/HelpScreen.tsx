@@ -1,38 +1,254 @@
-import React from 'react';
-import Header from '../components/Header';
-import AccordionItem from '../components/Accordion';
-import { useI18n } from '../contexts';
+import React from "react";
+import {
+  View,
+  Text,
+  ScrollView,
+  Linking,
+  TouchableOpacity,
+  StyleSheet,
+} from "react-native";
+import Header from "../components/Header";
+import AccordionItem from "../components/Accordion";
+import { useTheme, useI18n } from "../contexts";
+import {
+  Colors,
+  Spacing,
+  BorderRadius,
+  FontSizes,
+  FontWeights,
+} from "../theme";
 
 const HelpScreen: React.FC = () => {
-    const { t } = useI18n();
+  const { theme } = useTheme();
+  const { t } = useI18n();
+  const isDark = theme === "dark";
 
-    return (
-        <div className="flex flex-col h-screen bg-background dark:bg-dark-background">
-            <Header title={t('help.title')} />
-            <main className="flex-1 overflow-y-auto p-4 space-y-6">
-                <div className="bg-surface dark:bg-dark-surface rounded-lg shadow-sm p-4">
-                    <h2 className="text-lg font-bold mb-2 text-on-surface dark:text-dark-on-surface">{t('help.faq')}</h2>
-                    <AccordionItem title={t('help.q1.title')}>
-                        <p>{t('help.q1.answer')}</p>
-                    </AccordionItem>
-                    <AccordionItem title={t('help.q2.title')}>
-                        <p>{t('help.q2.answer')}</p>
-                    </AccordionItem>
-                    <AccordionItem title={t('help.q3.title')}>
-                        <p>{t('help.q3.answer')}</p>
-                    </AccordionItem>
-                </div>
+  const handlePhonePress = () => {
+    Linking.openURL("tel:123-456-7890");
+  };
 
-                <div className="bg-surface dark:bg-dark-surface rounded-lg shadow-sm p-4">
-                    <h2 className="text-lg font-bold mb-2 text-on-surface dark:text-dark-on-surface">{t('help.contact.title')}</h2>
-                    <div className="space-y-2">
-                        <p className="text-secondary dark:text-dark-secondary">{t('help.contact.phone')}: <a href="tel:123-456-7890" className="text-primary dark:text-dark-primary hover:underline">123-456-7890</a></p>
-                        <p className="text-secondary dark:text-dark-secondary">{t('help.contact.email')}: <a href="mailto:support@evswap.com" className="text-primary dark:text-dark-primary hover:underline">support@evswap.com</a></p>
-                    </div>
-                </div>
-            </main>
-        </div>
-    );
+  const handleEmailPress = () => {
+    Linking.openURL("mailto:support@evswap.com");
+  };
+
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: isDark
+            ? Colors.dark.background
+            : Colors.light.background,
+        },
+      ]}
+    >
+      <Header title={t("help.title")} />
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* FAQ Section */}
+        <View
+          style={[
+            styles.section,
+            {
+              backgroundColor: isDark
+                ? Colors.dark.surface
+                : Colors.light.surface,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
+              },
+            ]}
+          >
+            {t("help.faq")}
+          </Text>
+
+          <AccordionItem title={t("help.q1.title")}>
+            <Text
+              style={[
+                styles.answerText,
+                {
+                  color: isDark
+                    ? Colors.dark.onSurface
+                    : Colors.light.onSurface,
+                },
+              ]}
+            >
+              {t("help.q1.answer")}
+            </Text>
+          </AccordionItem>
+
+          <AccordionItem title={t("help.q2.title")}>
+            <Text
+              style={[
+                styles.answerText,
+                {
+                  color: isDark
+                    ? Colors.dark.onSurface
+                    : Colors.light.onSurface,
+                },
+              ]}
+            >
+              {t("help.q2.answer")}
+            </Text>
+          </AccordionItem>
+
+          <AccordionItem title={t("help.q3.title")}>
+            <Text
+              style={[
+                styles.answerText,
+                {
+                  color: isDark
+                    ? Colors.dark.onSurface
+                    : Colors.light.onSurface,
+                },
+              ]}
+            >
+              {t("help.q3.answer")}
+            </Text>
+          </AccordionItem>
+        </View>
+
+        {/* Contact Section */}
+        <View
+          style={[
+            styles.section,
+            {
+              backgroundColor: isDark
+                ? Colors.dark.surface
+                : Colors.light.surface,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.sectionTitle,
+              {
+                color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
+              },
+            ]}
+          >
+            {t("help.contact.title")}
+          </Text>
+
+          <View style={styles.contactInfo}>
+            <View style={styles.contactRow}>
+              <Text
+                style={[
+                  styles.contactLabel,
+                  {
+                    color: isDark
+                      ? Colors.dark.textSecondary
+                      : Colors.light.textSecondary,
+                  },
+                ]}
+              >
+                {t("help.contact.phone")}:{" "}
+              </Text>
+              <TouchableOpacity onPress={handlePhonePress}>
+                <Text
+                  style={[
+                    styles.contactLink,
+                    {
+                      color: isDark
+                        ? Colors.dark.primary
+                        : Colors.light.primary,
+                    },
+                  ]}
+                >
+                  123-456-7890
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.contactRow}>
+              <Text
+                style={[
+                  styles.contactLabel,
+                  {
+                    color: isDark
+                      ? Colors.dark.textSecondary
+                      : Colors.light.textSecondary,
+                  },
+                ]}
+              >
+                {t("help.contact.email")}:{" "}
+              </Text>
+              <TouchableOpacity onPress={handleEmailPress}>
+                <Text
+                  style={[
+                    styles.contactLink,
+                    {
+                      color: isDark
+                        ? Colors.dark.primary
+                        : Colors.light.primary,
+                    },
+                  ]}
+                >
+                  support@evswap.com
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingTop: Spacing.xl,
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    padding: Spacing.md,
+    gap: Spacing.lg,
+  },
+  section: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+    marginBottom: Spacing.lg,
+  },
+  sectionTitle: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+    marginBottom: Spacing.sm,
+  },
+  answerText: {
+    fontSize: FontSizes.base,
+    lineHeight: 22,
+  },
+  contactInfo: {
+    gap: Spacing.sm,
+  },
+  contactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  contactLabel: {
+    fontSize: FontSizes.base,
+  },
+  contactLink: {
+    fontSize: FontSizes.base,
+    textDecorationLine: "underline",
+  },
+});
 
 export default HelpScreen;

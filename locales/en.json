@@ -34,7 +34,11 @@
     "findStation": "Find Station",
     "history": "History",
     "payment": "Payment",
-    "support": "Support"
+    "support": "Support",
+    "qrScanner": "QR Scanner",
+    "welcome": "Welcome",
+    "totalSwaps": "Total swaps",
+    "swaps": "times"
   },
   "map": {
     "nearbyStations": "Nearby Stations"

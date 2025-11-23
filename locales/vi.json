@@ -34,7 +34,11 @@
     "findStation": "Tìm trạm",
     "history": "Lịch sử",
     "payment": "Thanh toán",
-    "support": "Hỗ trợ"
+    "support": "Hỗ trợ",
+    "qrScanner": "Quét QR",
+    "welcome": "Chào mừng",
+    "totalSwaps": "Tổng số lần đổi",
+    "swaps": "lần"
   },
   "map": {
     "nearbyStations": "Các trạm gần đây"

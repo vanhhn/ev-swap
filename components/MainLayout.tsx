@@ -1,45 +1,88 @@
+import React from "react";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { useTheme, useI18n } from "../contexts";
+import { HomeIcon, MapMarkerIcon, WalletIcon, AccountIcon } from "./icons";
+import { MainTabParamList } from "../navigation.types";
+import { Spacing, FontSizes } from "../theme";
 
-import React from 'react';
-import { NavLink, Outlet, useOutletContext } from 'react-router-dom';
-import { HomeIcon, MapMarkerIcon, WalletIcon, AccountIcon } from './icons';
-import { useI18n } from '../contexts';
+import HomeScreen from "../screens/HomeScreen";
+import MapScreen from "../screens/MapScreen";
+import WalletScreen from "../screens/WalletScreen";
+import AccountScreen from "../screens/AccountScreen";
 
-const MainLayout: React.FC = () => {
+const Tab = createBottomTabNavigator<MainTabParamList>();
+
+interface MainLayoutProps {
+  onLogout: () => void;
+}
+
+const MainLayout: React.FC<MainLayoutProps> = ({ onLogout }) => {
+  const { colors } = useTheme();
   const { t } = useI18n();
-  const outletContext = useOutletContext(); // Pass context through
-
-  const navItems = [
-    { path: '/', label: t('nav.home'), icon: HomeIcon },
-    { path: '/map', label: t('nav.map'), icon: MapMarkerIcon },
-    { path: '/wallet', label: t('nav.wallet'), icon: WalletIcon },
-    { path: '/account', label: t('nav.account'), icon: AccountIcon },
-  ];
 
   return (
-    <div className="flex flex-col h-screen bg-background dark:bg-dark-background text-on-surface dark:text-dark-on-surface">
-      <main className="flex-1 overflow-y-auto">
-        <Outlet context={outletContext} />
-      </main>
-      <nav className="bg-surface dark:bg-dark-surface border-t border-gray-200 dark:border-gray-700 shadow-lg">
-        <div className="flex justify-around max-w-md mx-auto">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path === '/'}
-              className={({ isActive }) =>
-                `flex flex-col items-center justify-center w-full pt-2 pb-1 text-sm ${
-                  isActive ? 'text-primary dark:text-dark-primary' : 'text-gray-500 dark:text-gray-400'
-                }`
-              }
-            >
-              <item.icon className="w-6 h-6 mb-1" />
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-        </div>
-      </nav>
-    </div>
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          paddingBottom: 8,
+          paddingTop: 8,
+          height: 60,
+        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarLabelStyle: {
+          fontSize: FontSizes.xs,
+          marginTop: 4,
+        },
+      }}
+    >
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarLabel: t("nav.home"),
+          tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+            <HomeIcon color={color} size={size} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Map"
+        component={MapScreen}
+        options={{
+          tabBarLabel: t("nav.map"),
+          tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+            <MapMarkerIcon color={color} size={size} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Wallet"
+        component={WalletScreen}
+        options={{
+          tabBarLabel: t("nav.wallet"),
+          tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+            <WalletIcon color={color} size={size} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Account"
+        options={{
+          tabBarLabel: t("nav.account"),
+          tabBarIcon: ({ color, size }: { color: string; size: number }) => (
+            <AccountIcon color={color} size={size} />
+          ),
+        }}
+      >
+        {() => <AccountScreen onLogout={onLogout} />}
+      </Tab.Screen>
+    </Tab.Navigator>
   );
 };
 

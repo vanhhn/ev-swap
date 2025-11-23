@@ -1,4 +1,14 @@
-import React, { ReactNode } from 'react';
+import React, { ReactNode } from "react";
+import {
+  Modal as RNModal,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Dimensions,
+} from "react-native";
+import { useTheme } from "../contexts";
+import { Spacing, BorderRadius, FontSizes, FontWeights } from "../theme";
 
 interface ModalProps {
   isOpen: boolean;
@@ -8,46 +18,74 @@ interface ModalProps {
 }
 
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
-  if (!isOpen) return null;
+  const { colors } = useTheme();
 
   return (
-    <div 
-      className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4" 
-      onClick={onClose}
-      aria-modal="true"
-      role="dialog"
+    <RNModal
+      visible={isOpen}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
     >
-      <div 
-        className="bg-surface dark:bg-dark-surface rounded-xl shadow-xl p-6 w-full max-w-md animate-fade-in-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-bold text-on-surface dark:text-dark-on-surface">{title}</h2>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200 p-1 rounded-full">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-        <div>{children}</div>
-      </div>
-       <style>{`
-        @keyframes fade-in-up {
-          0% {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          100% {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-fade-in-up {
-          animation: fade-in-up 0.3s ease-out forwards;
-        }
-      `}</style>
-    </div>
+      <View style={styles.overlay}>
+        <View
+          style={[styles.modalContainer, { backgroundColor: colors.surface }]}
+        >
+          <View style={styles.header}>
+            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <Text style={[styles.closeText, { color: colors.textSecondary }]}>
+                ✕
+              </Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.content}>{children}</View>
+        </View>
+      </View>
+    </RNModal>
   );
 };
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: Spacing.md,
+  },
+  modalContainer: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.lg,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: Spacing.md,
+  },
+  title: {
+    fontSize: FontSizes.xl,
+    fontWeight: FontWeights.bold,
+  },
+  closeButton: {
+    padding: Spacing.xs,
+    borderRadius: BorderRadius.full,
+  },
+  closeText: {
+    fontSize: FontSizes.xl,
+    fontWeight: FontWeights.bold,
+  },
+  content: {
+    // Content styles
+  },
+});
 
 export default Modal;

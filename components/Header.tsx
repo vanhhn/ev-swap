@@ -1,29 +1,53 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useI18n } from '../contexts';
+import React from "react";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { useTheme } from "../contexts";
+import { ChevronLeftIcon } from "./icons";
+import { Spacing, FontSizes, FontWeights } from "../theme";
 
 interface HeaderProps {
   title: string;
 }
 
 const Header: React.FC<HeaderProps> = ({ title }) => {
-  const navigate = useNavigate();
-  const { t } = useI18n();
+  const navigation = useNavigation();
+  const { colors } = useTheme();
 
   return (
-    <header className="bg-surface dark:bg-dark-surface p-4 flex items-center shadow-sm sticky top-0 z-10">
-        <button 
-          onClick={() => navigate(-1)} 
-          className="mr-4 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700"
-          aria-label={t('common.back')}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-on-surface dark:text-dark-on-surface" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-      <h1 className="text-xl font-bold text-on-surface dark:text-dark-on-surface">{title}</h1>
-    </header>
+    <View style={[styles.container, { backgroundColor: colors.surface }]}>
+      <TouchableOpacity
+        onPress={() => navigation.goBack()}
+        style={styles.backButton}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+      >
+        <ChevronLeftIcon color={colors.text} size={24} />
+      </TouchableOpacity>
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 3,
+  },
+  backButton: {
+    marginRight: Spacing.md,
+    padding: Spacing.sm,
+    borderRadius: 20,
+  },
+  title: {
+    fontSize: FontSizes.xl,
+    fontWeight: FontWeights.bold,
+  },
+});
 
 export default Header;

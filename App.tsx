@@ -1,62 +1,76 @@
-import React, { useState } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import { ThemeProvider, I18nProvider } from './contexts';
+import React, { useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { ThemeProvider, I18nProvider, useTheme } from "./contexts";
+import { AuthProvider } from "./contexts/AuthContext";
+import { RootStackParamList } from "./navigation.types";
 
-import MainLayout from './components/MainLayout';
-import LoginScreen from './screens/LoginScreen';
-import SignUpScreen from './screens/SignUpScreen';
-import HomeScreen from './screens/HomeScreen';
-import MapScreen from './screens/MapScreen';
-import StationDetailsScreen from './screens/StationDetailsScreen';
-import WalletScreen from './screens/WalletScreen';
-import HistoryScreen from './screens/HistoryScreen';
-import AccountScreen from './screens/AccountScreen';
-import HelpScreen from './screens/HelpScreen';
-import PersonalInfoScreen from './screens/PersonalInfoScreen';
-import SettingsScreen from './screens/SettingsScreen';
+import MainLayout from "./components/MainLayout";
+import LoginScreen from "./screens/LoginScreen";
+import SignUpScreen from "./screens/SignUpScreen";
+import StationDetailsScreen from "./screens/StationDetailsScreen";
+import HelpScreen from "./screens/HelpScreen";
+import HistoryScreen from "./screens/HistoryScreen";
+import PersonalInfoScreen from "./screens/PersonalInfoScreen";
+import SettingsScreen from "./screens/SettingsScreen";
+import NetworkTestScreen from "./screens/NetworkTestScreen";
+import LoginTestScreen from "./screens/LoginTestScreen";
+import QRScannerScreen from "./screens/QRScannerScreen";
 
-const App: React.FC = () => {
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const AppNavigator: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const { theme } = useTheme();
 
   const handleLogin = () => setIsLoggedIn(true);
   const handleLogout = () => setIsLoggedIn(false);
 
-  const ProtectedRoutes = () => {
-    return <Outlet context={{ onLogout: handleLogout }} />;
-  };
+  return (
+    <>
+      <StatusBar style={theme === "dark" ? "light" : "dark"} />
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {isLoggedIn ? (
+          <>
+            <Stack.Screen name="Main">
+              {() => <MainLayout onLogout={handleLogout} />}
+            </Stack.Screen>
+            <Stack.Screen
+              name="StationDetails"
+              component={StationDetailsScreen}
+            />
+            <Stack.Screen name="QRScanner" component={QRScannerScreen} />
+            <Stack.Screen name="Support" component={HelpScreen} />
+            <Stack.Screen name="Help" component={HelpScreen} />
+            <Stack.Screen name="History" component={HistoryScreen} />
+            <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} />
+            <Stack.Screen name="Settings" component={SettingsScreen} />
+          </>
+        ) : (
+          <>
+            <Stack.Screen name="Login">
+              {() => <LoginScreen onLogin={handleLogin} />}
+            </Stack.Screen>
+            <Stack.Screen name="SignUp" component={SignUpScreen} />
+            <Stack.Screen name="NetworkTest" component={NetworkTestScreen} />
+            <Stack.Screen name="LoginTest" component={LoginTestScreen} />
+          </>
+        )}
+      </Stack.Navigator>
+    </>
+  );
+};
 
+const App: React.FC = () => {
   return (
     <ThemeProvider>
       <I18nProvider>
-        <Router>
-          <Routes>
-            {isLoggedIn ? (
-                <Route element={<ProtectedRoutes/>}>
-                    {/* Routes with bottom nav */}
-                    <Route element={<MainLayout />}>
-                        <Route path="/" element={<HomeScreen />} />
-                        <Route path="map" element={<MapScreen />} />
-                        <Route path="wallet" element={<WalletScreen />} />
-                        <Route path="history" element={<HistoryScreen />} />
-                        <Route path="account" element={<AccountScreen />} />
-                    </Route>
-                    {/* Routes without bottom nav */}
-                    <Route path="station/:id" element={<StationDetailsScreen />} />
-                    <Route path="support" element={<HelpScreen />} />
-                    <Route path="account/personal-info" element={<PersonalInfoScreen />} />
-                    <Route path="account/settings" element={<SettingsScreen />} />
-                    
-                    <Route path="*" element={<Navigate to="/" />} />
-                </Route>
-            ) : (
-                <>
-                    <Route path="/login" element={<LoginScreen onLogin={handleLogin} />} />
-                    <Route path="/signup" element={<SignUpScreen />} />
-                    <Route path="*" element={<Navigate to="/login" />} />
-                </>
-            )}
-          </Routes>
-        </Router>
+        <AuthProvider>
+          <NavigationContainer>
+            <AppNavigator />
+          </NavigationContainer>
+        </AuthProvider>
       </I18nProvider>
     </ThemeProvider>
   );

@@ -1,127 +1,306 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { EyeIcon, EyeOffIcon } from '../components/icons';
-import { useI18n } from '../contexts';
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Alert,
+} from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { useTheme, useI18n } from "../contexts";
+import { EyeIcon, EyeOffIcon, BatteryIcon } from "../components/icons";
+import { Spacing, BorderRadius, FontSizes, FontWeights } from "../theme";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { RootStackParamList } from "../navigation.types";
+
+type SignUpScreenNavigationProp = NativeStackNavigationProp<
+  RootStackParamList,
+  "SignUp"
+>;
 
 const SignUpScreen: React.FC = () => {
   const { t } = useI18n();
-  const navigate = useNavigate();
+  const { colors } = useTheme();
+  const navigation = useNavigation<SignUpScreenNavigationProp>();
 
   const [formData, setFormData] = useState({
-    fullName: '',
-    phoneOrCard: '',
-    password: '',
-    confirmPassword: ''
+    fullName: "",
+    phoneOrCard: "",
+    password: "",
+    confirmPassword: "",
   });
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+  const handleInputChange = (name: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
+  const handleSubmit = () => {
+    setError("");
 
     const { fullName, phoneOrCard, password, confirmPassword } = formData;
 
     if (!fullName || !phoneOrCard || !password || !confirmPassword) {
-      setError(t('signup.errorFieldsRequired'));
+      setError(t("signup.errorFieldsRequired"));
       return;
     }
 
     if (password !== confirmPassword) {
-      setError(t('signup.errorPasswordsMatch'));
+      setError(t("signup.errorPasswordsMatch"));
       return;
     }
 
     // Simulate successful sign-up
-    alert('Sign-up successful! You can now log in.');
-    navigate('/login');
+    Alert.alert("Success", "Sign-up successful! You can now log in.", [
+      { text: "OK", onPress: () => navigation.navigate("Login") },
+    ]);
   };
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-8 bg-surface dark:bg-dark-surface">
-      <div className="w-full max-w-sm text-center">
-        <div className="mx-auto bg-primary-light dark:bg-dark-primary-light rounded-full h-24 w-24 flex items-center justify-center mb-6">
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-primary dark:text-dark-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 14 4 6"></path><path d="M12 14 8 20"></path><path d="M12 14V2"></path><path d="M7 2h10"></path><path d="M12 2v2.5"></path><path d="m7 15-4 5"></path><path d="m17 15 4 5"></path></svg>
-        </div>
-        <h1 className="text-3xl font-bold text-on-surface dark:text-dark-on-surface mb-2">{t('signup.createAccount')}</h1>
-        <p className="text-secondary dark:text-dark-secondary mb-8">{t('signup.subtitle')}</p>
+    <KeyboardAvoidingView
+      style={[styles.container, { backgroundColor: colors.surface }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Logo/Icon */}
+        <View
+          style={[
+            styles.logoContainer,
+            { backgroundColor: colors.primaryLight },
+          ]}
+        >
+          <BatteryIcon color={colors.primary} size={48} />
+        </View>
 
-        <form className="space-y-6" onSubmit={handleSubmit}>
-          <input 
-            type="text" 
-            name="fullName"
+        {/* Title */}
+        <Text style={[styles.title, { color: colors.text }]}>
+          {t("signup.createAccount")}
+        </Text>
+        <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+          {t("signup.subtitle")}
+        </Text>
+
+        {/* Form */}
+        <View style={styles.form}>
+          {/* Full Name Input */}
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                color: colors.text,
+              },
+            ]}
+            placeholder={t("signup.fullName")}
+            placeholderTextColor={colors.textSecondary}
             value={formData.fullName}
-            onChange={handleInputChange}
-            placeholder={t('signup.fullName')}
-            className="w-full px-4 py-3 bg-surface dark:bg-dark-background border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary text-on-surface dark:text-dark-on-surface"
+            onChangeText={(value) => handleInputChange("fullName", value)}
+            autoCapitalize="words"
           />
-          <input 
-            type="text"
-            name="phoneOrCard"
+
+          {/* Phone/Card Input */}
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                color: colors.text,
+              },
+            ]}
+            placeholder={t("signup.phoneOrCard")}
+            placeholderTextColor={colors.textSecondary}
             value={formData.phoneOrCard}
-            onChange={handleInputChange} 
-            placeholder={t('signup.phoneOrCard')} 
-            className="w-full px-4 py-3 bg-surface dark:bg-dark-background border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary text-on-surface dark:text-dark-on-surface"
+            onChangeText={(value) => handleInputChange("phoneOrCard", value)}
+            autoCapitalize="none"
           />
-          <div className="relative">
-            <input 
-              type={passwordVisible ? "text" : "password"}
-              name="password"
+
+          {/* Password Input */}
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={[
+                styles.input,
+                styles.passwordInput,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.text,
+                },
+              ]}
+              placeholder={t("signup.password")}
+              placeholderTextColor={colors.textSecondary}
               value={formData.password}
-              onChange={handleInputChange}
-              placeholder={t('signup.password')}
-              className="w-full px-4 py-3 bg-surface dark:bg-dark-background border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary text-on-surface dark:text-dark-on-surface"
+              onChangeText={(value) => handleInputChange("password", value)}
+              secureTextEntry={!passwordVisible}
+              autoCapitalize="none"
             />
-            <button 
-              type="button" 
-              onClick={() => setPasswordVisible(!passwordVisible)}
-              className="absolute inset-y-0 right-0 px-4 flex items-center text-gray-500 dark:text-gray-400"
+            <TouchableOpacity
+              style={styles.eyeIcon}
+              onPress={() => setPasswordVisible(!passwordVisible)}
             >
-              {passwordVisible ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
-            </button>
-          </div>
-          <div className="relative">
-            <input 
-              type={confirmPasswordVisible ? "text" : "password"}
-              name="confirmPassword"
+              {passwordVisible ? (
+                <EyeOffIcon color={colors.textSecondary} size={20} />
+              ) : (
+                <EyeIcon color={colors.textSecondary} size={20} />
+              )}
+            </TouchableOpacity>
+          </View>
+
+          {/* Confirm Password Input */}
+          <View style={styles.passwordContainer}>
+            <TextInput
+              style={[
+                styles.input,
+                styles.passwordInput,
+                {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border,
+                  color: colors.text,
+                },
+              ]}
+              placeholder={t("signup.confirmPassword")}
+              placeholderTextColor={colors.textSecondary}
               value={formData.confirmPassword}
-              onChange={handleInputChange}
-              placeholder={t('signup.confirmPassword')}
-              className="w-full px-4 py-3 bg-surface dark:bg-dark-background border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary text-on-surface dark:text-dark-on-surface"
+              onChangeText={(value) =>
+                handleInputChange("confirmPassword", value)
+              }
+              secureTextEntry={!confirmPasswordVisible}
+              autoCapitalize="none"
             />
-            <button 
-              type="button" 
-              onClick={() => setConfirmPasswordVisible(!confirmPasswordVisible)}
-              className="absolute inset-y-0 right-0 px-4 flex items-center text-gray-500 dark:text-gray-400"
+            <TouchableOpacity
+              style={styles.eyeIcon}
+              onPress={() => setConfirmPasswordVisible(!confirmPasswordVisible)}
             >
-              {confirmPasswordVisible ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
-            </button>
-          </div>
+              {confirmPasswordVisible ? (
+                <EyeOffIcon color={colors.textSecondary} size={20} />
+              ) : (
+                <EyeIcon color={colors.textSecondary} size={20} />
+              )}
+            </TouchableOpacity>
+          </View>
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
-          
-          <button 
-            type="submit"
-            className="w-full bg-primary dark:bg-dark-primary text-white dark:text-black py-3 rounded-lg font-semibold hover:bg-primary-dark dark:hover:bg-dark-primary-dark transition-colors"
+          {/* Error Message */}
+          {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+          {/* Sign Up Button */}
+          <TouchableOpacity
+            style={[styles.signUpButton, { backgroundColor: colors.primary }]}
+            onPress={handleSubmit}
+            activeOpacity={0.8}
           >
-            {t('signup.signUpButton')}
-          </button>
-        </form>
+            <Text style={styles.signUpButtonText}>
+              {t("signup.signUpButton")}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-        <div className="mt-8 text-center">
-          <p className="text-sm text-secondary dark:text-dark-secondary">
-            {t('signup.alreadyHaveAccount')} <button onClick={() => navigate('/login')} className="font-semibold text-primary dark:text-dark-primary hover:underline">{t('signup.signIn')}</button>
-          </p>
-        </div>
-      </div>
-    </div>
+        {/* Sign In Link */}
+        <View style={styles.signInContainer}>
+          <Text style={[styles.signInText, { color: colors.textSecondary }]}>
+            {t("signup.alreadyHaveAccount")}{" "}
+          </Text>
+          <TouchableOpacity onPress={() => navigation.navigate("Login")}>
+            <Text style={[styles.signInLink, { color: colors.primary }]}>
+              {t("signup.signIn")}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: "center",
+    padding: Spacing.xl,
+  },
+  logoContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: BorderRadius.full,
+    justifyContent: "center",
+    alignItems: "center",
+    alignSelf: "center",
+    marginBottom: Spacing.lg,
+  },
+  title: {
+    fontSize: FontSizes["3xl"],
+    fontWeight: FontWeights.bold,
+    textAlign: "center",
+    marginBottom: Spacing.sm,
+  },
+  subtitle: {
+    fontSize: FontSizes.base,
+    textAlign: "center",
+    marginBottom: Spacing.xl,
+  },
+  form: {
+    marginBottom: Spacing.lg,
+  },
+  input: {
+    height: 50,
+    borderWidth: 1,
+    borderRadius: BorderRadius.lg,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.md,
+    fontSize: FontSizes.base,
+  },
+  passwordContainer: {
+    position: "relative",
+  },
+  passwordInput: {
+    paddingRight: 50,
+  },
+  eyeIcon: {
+    position: "absolute",
+    right: Spacing.md,
+    top: 15,
+    padding: Spacing.xs,
+  },
+  errorText: {
+    color: "#EF4444",
+    fontSize: FontSizes.sm,
+    marginBottom: Spacing.sm,
+  },
+  signUpButton: {
+    height: 50,
+    borderRadius: BorderRadius.lg,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: Spacing.sm,
+  },
+  signUpButtonText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+  },
+  signInContainer: {
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  signInText: {
+    fontSize: FontSizes.sm,
+  },
+  signInLink: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+  },
+});
 
 export default SignUpScreen;

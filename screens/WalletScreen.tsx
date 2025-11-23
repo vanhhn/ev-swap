@@ -1,117 +1,587 @@
-import React, { useState } from 'react';
-import type { WalletTransaction } from '../types';
-import { MOCK_WALLET_TRANSACTIONS } from '../constants';
-import { useI18n } from '../contexts';
-import Modal from '../components/Modal';
+import React, { useState } from "react";
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  StyleSheet,
+  RefreshControl,
+  Alert,
+} from "react-native";
+import { Svg, Path, Circle } from "react-native-svg";
+import type { WalletTransaction } from "../types";
+import { useTheme, useI18n } from "../contexts";
+import { useTransactionHistory, useProfile } from "../hooks/useApi";
+import { customerAPI } from "../services/api";
+import Modal from "../components/Modal";
+import {
+  Colors,
+  Spacing,
+  BorderRadius,
+  FontSizes,
+  FontWeights,
+} from "../theme";
 
-const WalletTransactionItem: React.FC<{ transaction: WalletTransaction }> = ({ transaction }) => {
-  const { t } = useI18n();
+interface WalletTransactionItemProps {
+  transaction: WalletTransaction;
+  isDark: boolean;
+  t: (key: string) => string;
+}
+
+const WalletTransactionItem: React.FC<WalletTransactionItemProps> = ({
+  transaction,
+  isDark,
+  t,
+}) => {
   const typeText = {
-    'Top Up': t('wallet.topUp'),
-    'Withdraw': t('wallet.withdraw'),
-    'Payment': t('home.payment'),
+    "Top Up": t("wallet.topUp"),
+    Withdraw: t("wallet.withdraw"),
+    Payment: t("home.payment"),
   }[transaction.type];
 
   return (
-    <li className="flex justify-between items-center py-3 border-b border-gray-200 dark:border-gray-700 last:border-b-0">
-      <div>
-        <p className="font-semibold text-on-surface dark:text-dark-on-surface">{typeText}</p>
-        <p className="text-sm text-secondary dark:text-dark-secondary">{transaction.date}</p>
-      </div>
-      <p className={`font-bold text-lg ${transaction.amount > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-        {transaction.amount > 0 ? '+' : ''}${transaction.amount.toFixed(2)}
-      </p>
-    </li>
+    <View
+      style={[
+        styles.transactionItem,
+        { borderBottomColor: isDark ? "#374151" : "#E5E7EB" },
+      ]}
+    >
+      <View>
+        <Text
+          style={[
+            styles.transactionType,
+            { color: isDark ? Colors.dark.onSurface : Colors.light.onSurface },
+          ]}
+        >
+          {typeText}
+        </Text>
+        <Text
+          style={[
+            styles.transactionDate,
+            {
+              color: isDark
+                ? Colors.dark.textSecondary
+                : Colors.light.textSecondary,
+            },
+          ]}
+        >
+          {transaction.date}
+        </Text>
+      </View>
+      <Text
+        style={[
+          styles.transactionAmount,
+          {
+            color:
+              transaction.amount > 0
+                ? isDark
+                  ? "#4ADE80"
+                  : "#16A34A"
+                : isDark
+                ? "#F87171"
+                : "#DC2626",
+          },
+        ]}
+      >
+        {transaction.amount > 0 ? "+" : ""}${transaction.amount.toFixed(2)}
+      </Text>
+    </View>
   );
 };
 
 const WalletScreen = () => {
-  const currentBalance = MOCK_WALLET_TRANSACTIONS.reduce((acc, t) => acc + t.amount, 0);
+  const { theme } = useTheme();
   const { t } = useI18n();
-  const [modalType, setModalType] = useState<'topup' | 'withdraw' | null>(null);
-  const [amount, setAmount] = useState('');
-  const [showSuccess, setShowSuccess] = useState(false);
+  const isDark = theme === "dark";
 
-  const handleTransaction = () => {
-    if (!amount || isNaN(parseFloat(amount))) return;
-    setShowSuccess(true);
-    setTimeout(() => {
-        setModalType(null);
-        setShowSuccess(false);
-        setAmount('');
-    }, 2000);
+  // Use real API data
+  const { transactions, isLoading, error, refetch } = useTransactionHistory();
+  const { profile, refetch: refetchProfile } = useProfile();
+
+  // Get balance from profile
+  const currentBalance = profile?.balance || 0;
+
+  const [modalType, setModalType] = useState<"topup" | "withdraw" | null>(null);
+  const [amount, setAmount] = useState("");
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const handleTransaction = async () => {
+    if (!amount || isNaN(parseFloat(amount))) {
+      Alert.alert("Lỗi", "Vui lòng nhập số tiền hợp lệ");
+      return;
+    }
+
+    if (modalType !== "topup") {
+      Alert.alert("Thông báo", "Chức năng rút tiền chưa khả dụng");
+      return;
+    }
+
+    setIsProcessing(true);
+    try {
+      const response = await customerAPI.topUpBalance(parseFloat(amount));
+
+      if (response.success) {
+        setShowSuccess(true);
+        // Refresh profile để lấy balance mới
+        await refetchProfile();
+
+        setTimeout(() => {
+          setModalType(null);
+          setShowSuccess(false);
+          setAmount("");
+        }, 2000);
+      } else {
+        Alert.alert("Lỗi", response.message || "Không thể nạp tiền");
+      }
+    } catch (error) {
+      console.error("Top up error:", error);
+      Alert.alert("Lỗi", "Có lỗi xảy ra khi nạp tiền");
+    } finally {
+      setIsProcessing(false);
+    }
   };
-  
+
   const handleCloseModal = () => {
     setModalType(null);
-    setAmount('');
+    setAmount("");
     setShowSuccess(false);
-  }
+  };
 
-  const quickAmounts = [10, 20, 50];
+  const quickAmounts = [10000, 50000, 100000];
 
   return (
-    <div className="p-4 space-y-6">
-      <div className="bg-primary dark:bg-dark-surface rounded-xl shadow-lg p-6 text-center">
-        <p className="text-sm opacity-80 mb-2 text-white dark:text-dark-secondary">{t('wallet.currentBalance')}</p>
-        <h2 className="text-5xl font-bold text-white dark:text-dark-on-surface">${currentBalance.toFixed(2)}</h2>
-      </div>
-      
-      <div className="grid grid-cols-2 gap-4">
-        <button onClick={() => setModalType('topup')} className="w-full bg-green-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors">
-            {t('wallet.topUp')}
-        </button>
-        <button onClick={() => setModalType('withdraw')} className="w-full bg-secondary dark:bg-dark-secondary text-white dark:text-dark-on-surface font-bold py-3 px-4 rounded-lg hover:bg-gray-600 transition-colors">
-            {t('wallet.withdraw')}
-        </button>
-      </div>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: isDark
+            ? Colors.dark.background
+            : Colors.light.background,
+        },
+      ]}
+    >
+      <View style={styles.content}>
+        {/* Balance Card */}
+        <View
+          style={[
+            styles.balanceCard,
+            {
+              backgroundColor: isDark
+                ? Colors.dark.surface
+                : Colors.light.primary,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.balanceLabel,
+              {
+                color: isDark
+                  ? Colors.dark.textSecondary
+                  : "rgba(255,255,255,0.8)",
+              },
+            ]}
+          >
+            {t("wallet.currentBalance")}
+          </Text>
+          <Text
+            style={[
+              styles.balanceAmount,
+              { color: isDark ? Colors.dark.onSurface : "#FFFFFF" },
+            ]}
+          >
+            {currentBalance.toLocaleString()}đ
+          </Text>
+        </View>
 
-      <div>
-        <h3 className="text-lg font-bold mb-2 text-on-surface dark:text-dark-on-surface">{t('wallet.recentActivity')}</h3>
-        <ul className="bg-surface dark:bg-dark-surface rounded-lg p-4 shadow-sm">
-          {MOCK_WALLET_TRANSACTIONS.map(transaction => (
-            <WalletTransactionItem key={transaction.id} transaction={transaction} />
-          ))}
-        </ul>
-      </div>
+        {/* Action Buttons */}
+        <View style={styles.actionButtons}>
+          <TouchableOpacity
+            style={[styles.actionButton, styles.topUpButton]}
+            onPress={() => setModalType("topup")}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.actionButtonText}>{t("wallet.topUp")}</Text>
+          </TouchableOpacity>
 
-      <Modal isOpen={modalType !== null} onClose={handleCloseModal} title={modalType === 'topup' ? t('modals.topup.title') : t('modals.withdraw.title')}>
+          <TouchableOpacity
+            style={[
+              styles.actionButton,
+              {
+                backgroundColor: isDark
+                  ? Colors.dark.secondary
+                  : Colors.light.secondary,
+              },
+            ]}
+            onPress={() => setModalType("withdraw")}
+            activeOpacity={0.8}
+          >
+            <Text
+              style={[
+                styles.actionButtonText,
+                { color: isDark ? Colors.dark.onSurface : "#FFFFFF" },
+              ]}
+            >
+              {t("wallet.withdraw")}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Recent Activity */}
+        <View style={styles.activitySection}>
+          <Text
+            style={[
+              styles.activityTitle,
+              {
+                color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
+              },
+            ]}
+          >
+            {t("wallet.recentActivity")}
+          </Text>
+
+          <View
+            style={[
+              styles.transactionList,
+              {
+                backgroundColor: isDark
+                  ? Colors.dark.surface
+                  : Colors.light.surface,
+              },
+            ]}
+          >
+            <FlatList
+              data={transactions.map((t, index) => ({
+                id: t.id.toString(),
+                type: "Payment" as const,
+                date: new Date(t.transactionTime).toLocaleDateString("vi-VN"),
+                amount: -(t.cost || 0), // Negative for payments (expenses)
+              }))}
+              keyExtractor={(item) => item.id}
+              renderItem={({ item }) => (
+                <WalletTransactionItem
+                  transaction={item}
+                  isDark={isDark}
+                  t={t}
+                />
+              )}
+              scrollEnabled={false}
+              refreshControl={
+                <RefreshControl
+                  refreshing={isLoading}
+                  onRefresh={refetch}
+                  tintColor={
+                    theme === "dark"
+                      ? Colors.dark.primary
+                      : Colors.light.primary
+                  }
+                />
+              }
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* Transaction Modal */}
+      <Modal
+        isOpen={modalType !== null}
+        onClose={handleCloseModal}
+        title={
+          modalType === "topup"
+            ? t("modals.topup.title")
+            : t("modals.withdraw.title")
+        }
+      >
         {showSuccess ? (
-          <div className="text-center p-4">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-green-500 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p className="font-semibold text-on-surface dark:text-dark-on-surface">{t('modals.common.success')}</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <div>
-              <label htmlFor="amount" className="block text-sm font-medium text-secondary dark:text-dark-secondary mb-2">{t('modals.common.amount')}</label>
-              <input 
-                id="amount"
-                type="number" 
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0.00" 
-                className="w-full px-4 py-3 bg-gray-100 dark:bg-dark-background border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary dark:focus:ring-dark-primary text-on-surface dark:text-dark-on-surface"
+          <View style={styles.successContainer}>
+            <Svg
+              width={48}
+              height={48}
+              viewBox="0 0 24 24"
+              fill="none"
+              style={styles.successIcon}
+            >
+              <Path
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                stroke="#10B981"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
-            </div>
-            {modalType === 'topup' && (
-              <div className="flex space-x-2">
-                {quickAmounts.map(qAmount => (
-                  <button key={qAmount} onClick={() => setAmount(String(qAmount))} className="flex-1 py-2 px-3 bg-primary-light dark:bg-dark-primary-light text-primary dark:text-dark-primary font-semibold rounded-md text-sm">${qAmount}</button>
+            </Svg>
+            <Text
+              style={[
+                styles.successText,
+                {
+                  color: isDark
+                    ? Colors.dark.onSurface
+                    : Colors.light.onSurface,
+                },
+              ]}
+            >
+              {t("modals.common.success")}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.modalContent}>
+            <View style={styles.inputContainer}>
+              <Text
+                style={[
+                  styles.inputLabel,
+                  {
+                    color: isDark
+                      ? Colors.dark.textSecondary
+                      : Colors.light.textSecondary,
+                  },
+                ]}
+              >
+                {t("modals.common.amount")}
+              </Text>
+              <TextInput
+                value={amount}
+                onChangeText={setAmount}
+                placeholder="0.00"
+                keyboardType="numeric"
+                placeholderTextColor={isDark ? "#6B7280" : "#9CA3AF"}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: isDark
+                      ? Colors.dark.background
+                      : "#F3F4F6",
+                    borderColor: isDark ? "#4B5563" : "#D1D5DB",
+                    color: isDark
+                      ? Colors.dark.onSurface
+                      : Colors.light.onSurface,
+                  },
+                ]}
+              />
+            </View>
+
+            {modalType === "topup" && (
+              <View style={styles.quickAmounts}>
+                {quickAmounts.map((qAmount) => (
+                  <TouchableOpacity
+                    key={qAmount}
+                    onPress={() => setAmount(String(qAmount))}
+                    style={[
+                      styles.quickAmountButton,
+                      {
+                        backgroundColor: isDark
+                          ? Colors.dark.primaryLight
+                          : Colors.light.primaryLight,
+                      },
+                    ]}
+                    activeOpacity={0.7}
+                  >
+                    <Text
+                      style={[
+                        styles.quickAmountText,
+                        {
+                          color: isDark
+                            ? Colors.dark.primary
+                            : Colors.light.primary,
+                        },
+                      ]}
+                    >
+                      {qAmount.toLocaleString()}đ
+                    </Text>
+                  </TouchableOpacity>
                 ))}
-              </div>
+              </View>
             )}
-            <div className="flex justify-end space-x-4 pt-4">
-                <button onClick={handleCloseModal} className="px-6 py-2 rounded-lg bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-500 font-semibold">{t('common.cancel')}</button>
-                <button onClick={handleTransaction} className="px-6 py-2 rounded-lg bg-primary dark:bg-dark-primary text-white dark:text-black font-semibold">{t('common.confirm')}</button>
-            </div>
-          </div>
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                onPress={handleCloseModal}
+                style={[
+                  styles.modalButton,
+                  { backgroundColor: isDark ? "#4B5563" : "#E5E7EB" },
+                ]}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.modalButtonText,
+                    { color: isDark ? "#FFFFFF" : "#000000" },
+                  ]}
+                >
+                  {t("common.cancel")}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleTransaction}
+                disabled={isProcessing}
+                style={[
+                  styles.modalButton,
+                  {
+                    backgroundColor: isDark
+                      ? Colors.dark.primary
+                      : Colors.light.primary,
+                    opacity: isProcessing ? 0.5 : 1,
+                  },
+                ]}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.modalButtonText,
+                    { color: isDark ? "#000000" : "#FFFFFF" },
+                  ]}
+                >
+                  {isProcessing ? "Đang xử lý..." : t("common.confirm")}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
         )}
       </Modal>
-    </div>
+    </View>
   );
 };
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    paddingTop: Spacing.xl,
+  },
+  content: {
+    padding: Spacing.md,
+    gap: Spacing.lg,
+  },
+  balanceCard: {
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 5,
+  },
+  balanceLabel: {
+    fontSize: FontSizes.sm,
+    marginBottom: Spacing.sm,
+  },
+  balanceAmount: {
+    fontSize: 48,
+    fontWeight: FontWeights.bold,
+  },
+  actionButtons: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  actionButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    alignItems: "center",
+  },
+  topUpButton: {
+    backgroundColor: "#22C55E",
+  },
+  actionButtonText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.bold,
+  },
+  activitySection: {
+    gap: Spacing.sm,
+  },
+  activityTitle: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+  },
+  transactionList: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  transactionItem: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  transactionType: {
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+    marginBottom: Spacing.xs / 2,
+  },
+  transactionDate: {
+    fontSize: FontSizes.sm,
+  },
+  transactionAmount: {
+    fontSize: FontSizes.lg,
+    fontWeight: FontWeights.bold,
+  },
+  successContainer: {
+    alignItems: "center",
+    padding: Spacing.md,
+  },
+  successIcon: {
+    marginBottom: Spacing.md,
+  },
+  successText: {
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+  },
+  modalContent: {
+    gap: Spacing.md,
+  },
+  inputContainer: {
+    gap: Spacing.sm,
+  },
+  inputLabel: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.medium,
+  },
+  input: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    fontSize: FontSizes.base,
+  },
+  quickAmounts: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  quickAmountButton: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+  },
+  quickAmountText: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+  },
+  modalActions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: Spacing.md,
+    marginTop: Spacing.md,
+  },
+  modalButton: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+  },
+  modalButtonText: {
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+  },
+});
 
 export default WalletScreen;
