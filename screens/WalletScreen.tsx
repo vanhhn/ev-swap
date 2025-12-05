@@ -8,6 +8,8 @@ import {
   StyleSheet,
   RefreshControl,
   Alert,
+  Linking,
+  Platform,
 } from "react-native";
 import { Svg, Path, Circle } from "react-native-svg";
 import type { WalletTransaction } from "../types";
@@ -106,10 +108,19 @@ const WalletScreen = () => {
   const [amount, setAmount] = useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<"momo" | "cash" | null>(
+    null
+  );
 
   const handleTransaction = async () => {
     if (!amount || isNaN(parseFloat(amount))) {
       Alert.alert("Lỗi", "Vui lòng nhập số tiền hợp lệ");
+      return;
+    }
+
+    const amountValue = parseFloat(amount);
+    if (amountValue < 10000) {
+      Alert.alert("Lỗi", "Số tiền nạp tối thiểu là 10,000đ");
       return;
     }
 
@@ -118,19 +129,106 @@ const WalletScreen = () => {
       return;
     }
 
+    if (!paymentMethod) {
+      Alert.alert("Lỗi", "Vui lòng chọn phương thức thanh toán");
+      return;
+    }
+
+    if (paymentMethod === "momo") {
+      handleMoMoPayment(amountValue);
+    } else {
+      // Cash payment (for demo)
+      handleCashPayment(amountValue);
+    }
+  };
+
+  const handleMoMoPayment = async (amountValue: number) => {
     setIsProcessing(true);
     try {
-      const response = await customerAPI.topUpBalance(parseFloat(amount));
+      // MoMo deep link format
+      // In production, you need MoMo Partner Code and generate proper request
+      const momoUrl = `momo://app`;
+
+      // Check if MoMo app is installed
+      const canOpen = await Linking.canOpenURL(momoUrl);
+
+      if (canOpen) {
+        Alert.alert(
+          "Thanh toán MoMo",
+          `Chuyển sang ứng dụng MoMo để thanh toán ${amountValue.toLocaleString()}đ`,
+          [
+            {
+              text: "Hủy",
+              style: "cancel",
+              onPress: () => setIsProcessing(false),
+            },
+            {
+              text: "Mở MoMo",
+              onPress: async () => {
+                try {
+                  await Linking.openURL(momoUrl);
+
+                  // Simulate successful payment after 3 seconds
+                  setTimeout(async () => {
+                    // In production, verify payment with backend
+                    await handleCashPayment(amountValue);
+                  }, 3000);
+                } catch (error) {
+                  Alert.alert("Lỗi", "Không thể mở ứng dụng MoMo");
+                  setIsProcessing(false);
+                }
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          "Chưa cài MoMo",
+          "Bạn chưa cài đặt ứng dụng MoMo. Vui lòng cài đặt để sử dụng tính năng này.",
+          [
+            {
+              text: "Hủy",
+              style: "cancel",
+              onPress: () => setIsProcessing(false),
+            },
+            {
+              text: "Tải MoMo",
+              onPress: () => {
+                const storeUrl = Platform.select({
+                  ios: "https://apps.apple.com/vn/app/momo-chuyen-tien-thanh-toan/id918751511",
+                  android:
+                    "https://play.google.com/store/apps/details?id=com.momo.platform",
+                });
+                if (storeUrl) {
+                  Linking.openURL(storeUrl);
+                }
+                setIsProcessing(false);
+              },
+            },
+          ]
+        );
+      }
+    } catch (error) {
+      console.error("MoMo payment error:", error);
+      Alert.alert("Lỗi", "Có lỗi xảy ra khi thanh toán MoMo");
+      setIsProcessing(false);
+    }
+  };
+
+  const handleCashPayment = async (amountValue: number) => {
+    setIsProcessing(true);
+    try {
+      const response = await customerAPI.topUpBalance(amountValue);
 
       if (response.success) {
         setShowSuccess(true);
-        // Refresh profile để lấy balance mới
         await refetchProfile();
 
         setTimeout(() => {
           setModalType(null);
           setShowSuccess(false);
           setAmount("");
+          setPaymentMethod(null);
         }, 2000);
       } else {
         Alert.alert("Lỗi", response.message || "Không thể nạp tiền");
@@ -147,6 +245,7 @@ const WalletScreen = () => {
     setModalType(null);
     setAmount("");
     setShowSuccess(false);
+    setPaymentMethod(null);
   };
 
   const quickAmounts = [10000, 50000, 100000];
@@ -204,28 +303,6 @@ const WalletScreen = () => {
             activeOpacity={0.8}
           >
             <Text style={styles.actionButtonText}>{t("wallet.topUp")}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              {
-                backgroundColor: isDark
-                  ? Colors.dark.secondary
-                  : Colors.light.secondary,
-              },
-            ]}
-            onPress={() => setModalType("withdraw")}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[
-                styles.actionButtonText,
-                { color: isDark ? Colors.dark.onSurface : "#FFFFFF" },
-              ]}
-            >
-              {t("wallet.withdraw")}
-            </Text>
           </TouchableOpacity>
         </View>
 
@@ -361,36 +438,177 @@ const WalletScreen = () => {
             </View>
 
             {modalType === "topup" && (
-              <View style={styles.quickAmounts}>
-                {quickAmounts.map((qAmount) => (
-                  <TouchableOpacity
-                    key={qAmount}
-                    onPress={() => setAmount(String(qAmount))}
+              <>
+                <View style={styles.quickAmounts}>
+                  {quickAmounts.map((qAmount) => (
+                    <TouchableOpacity
+                      key={qAmount}
+                      onPress={() => setAmount(String(qAmount))}
+                      style={[
+                        styles.quickAmountButton,
+                        {
+                          backgroundColor: isDark
+                            ? Colors.dark.primaryLight
+                            : Colors.light.primaryLight,
+                        },
+                      ]}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.quickAmountText,
+                          {
+                            color: isDark
+                              ? Colors.dark.primary
+                              : Colors.light.primary,
+                          },
+                        ]}
+                      >
+                        {qAmount.toLocaleString()}đ
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Payment Method Selection */}
+                <View style={styles.paymentMethodContainer}>
+                  <Text
                     style={[
-                      styles.quickAmountButton,
+                      styles.paymentMethodLabel,
+                      {
+                        color: isDark
+                          ? Colors.dark.textSecondary
+                          : Colors.light.textSecondary,
+                      },
+                    ]}
+                  >
+                    Phương thức thanh toán
+                  </Text>
+
+                  <TouchableOpacity
+                    onPress={() => setPaymentMethod("momo")}
+                    style={[
+                      styles.paymentOption,
                       {
                         backgroundColor: isDark
-                          ? Colors.dark.primaryLight
-                          : Colors.light.primaryLight,
+                          ? Colors.dark.background
+                          : "#F3F4F6",
+                        borderColor:
+                          paymentMethod === "momo"
+                            ? isDark
+                              ? Colors.dark.primary
+                              : Colors.light.primary
+                            : isDark
+                            ? "#4B5563"
+                            : "#D1D5DB",
+                        borderWidth: 2,
                       },
                     ]}
                     activeOpacity={0.7}
                   >
-                    <Text
-                      style={[
-                        styles.quickAmountText,
-                        {
-                          color: isDark
-                            ? Colors.dark.primary
-                            : Colors.light.primary,
-                        },
-                      ]}
-                    >
-                      {qAmount.toLocaleString()}đ
-                    </Text>
+                    <View style={styles.paymentOptionContent}>
+                      <View style={styles.momoLogo}>
+                        <Text style={styles.momoLogoText}>M</Text>
+                      </View>
+                      <View style={styles.paymentOptionInfo}>
+                        <Text
+                          style={[
+                            styles.paymentOptionTitle,
+                            {
+                              color: isDark
+                                ? Colors.dark.onSurface
+                                : Colors.light.onSurface,
+                            },
+                          ]}
+                        >
+                          Ví MoMo
+                        </Text>
+                        <Text
+                          style={[
+                            styles.paymentOptionDesc,
+                            {
+                              color: isDark
+                                ? Colors.dark.textSecondary
+                                : Colors.light.textSecondary,
+                            },
+                          ]}
+                        >
+                          Thanh toán qua ứng dụng MoMo
+                        </Text>
+                      </View>
+                      {paymentMethod === "momo" && (
+                        <View style={styles.checkmark}>
+                          <Text style={styles.checkmarkText}>✓</Text>
+                        </View>
+                      )}
+                    </View>
                   </TouchableOpacity>
-                ))}
-              </View>
+
+                  <TouchableOpacity
+                    onPress={() => setPaymentMethod("cash")}
+                    style={[
+                      styles.paymentOption,
+                      {
+                        backgroundColor: isDark
+                          ? Colors.dark.background
+                          : "#F3F4F6",
+                        borderColor:
+                          paymentMethod === "cash"
+                            ? isDark
+                              ? Colors.dark.primary
+                              : Colors.light.primary
+                            : isDark
+                            ? "#4B5563"
+                            : "#D1D5DB",
+                        borderWidth: 2,
+                      },
+                    ]}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.paymentOptionContent}>
+                      <View
+                        style={[
+                          styles.momoLogo,
+                          { backgroundColor: "#10B981" },
+                        ]}
+                      >
+                        <Text style={styles.momoLogoText}>💵</Text>
+                      </View>
+                      <View style={styles.paymentOptionInfo}>
+                        <Text
+                          style={[
+                            styles.paymentOptionTitle,
+                            {
+                              color: isDark
+                                ? Colors.dark.onSurface
+                                : Colors.light.onSurface,
+                            },
+                          ]}
+                        >
+                          Tiền mặt (Demo)
+                        </Text>
+                        <Text
+                          style={[
+                            styles.paymentOptionDesc,
+                            {
+                              color: isDark
+                                ? Colors.dark.textSecondary
+                                : Colors.light.textSecondary,
+                            },
+                          ]}
+                        >
+                          Nạp tiền trực tiếp
+                        </Text>
+                      </View>
+                      {paymentMethod === "cash" && (
+                        <View style={styles.checkmark}>
+                          <Text style={styles.checkmarkText}>✓</Text>
+                        </View>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              </>
             )}
 
             <View style={styles.modalActions}>
@@ -566,6 +784,60 @@ const styles = StyleSheet.create({
   quickAmountText: {
     fontSize: FontSizes.sm,
     fontWeight: FontWeights.semibold,
+  },
+  paymentMethodContainer: {
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  paymentMethodLabel: {
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.semibold,
+  },
+  paymentOption: {
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
+  },
+  paymentOptionContent: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  momoLogo: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: "#A50064",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: Spacing.md,
+  },
+  momoLogoText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.xl,
+    fontWeight: FontWeights.bold,
+  },
+  paymentOptionInfo: {
+    flex: 1,
+  },
+  paymentOptionTitle: {
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+    marginBottom: 2,
+  },
+  paymentOptionDesc: {
+    fontSize: FontSizes.sm,
+  },
+  checkmark: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#10B981",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  checkmarkText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.sm,
+    fontWeight: FontWeights.bold,
   },
   modalActions: {
     flexDirection: "row",

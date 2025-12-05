@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   RefreshControl,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import Svg, { Circle } from "react-native-svg";
 import { useTheme, useI18n } from "../contexts";
 import { useAuth } from "../contexts/AuthContext";
@@ -18,6 +18,7 @@ import {
   WalletIcon,
   ClockIcon,
   HelpCircleIcon,
+  BellIcon,
 } from "../components/icons";
 import { Spacing, BorderRadius, FontSizes, FontWeights } from "../theme";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -111,6 +112,13 @@ const HomeScreen: React.FC = () => {
 
   const [refreshing, setRefreshing] = useState(false);
 
+  // Refetch profile when screen comes into focus
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch])
+  );
+
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     await refetch();
@@ -128,6 +136,11 @@ const HomeScreen: React.FC = () => {
       icon: <MapMarkerIcon color={colors.primary} size={24} />,
     },
     {
+      label: "Đặt trước",
+      onPress: () => navigation.navigate("Reservation"),
+      icon: <ClockIcon color={colors.primary} size={24} />,
+    },
+    {
       label: t("home.history"),
       onPress: () => navigation.navigate("History"),
       icon: <ClockIcon color={colors.primary} size={24} />,
@@ -141,6 +154,11 @@ const HomeScreen: React.FC = () => {
       label: t("home.support"),
       onPress: () => navigation.navigate("Support"),
       icon: <HelpCircleIcon color={colors.primary} size={24} />,
+    },
+    {
+      label: "🔔 Test Alert",
+      onPress: () => navigation.navigate("TestAlert"),
+      icon: <BellIcon color={colors.primary} size={24} />,
     },
   ];
 

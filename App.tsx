@@ -17,6 +17,9 @@ import SettingsScreen from "./screens/SettingsScreen";
 import NetworkTestScreen from "./screens/NetworkTestScreen";
 import LoginTestScreen from "./screens/LoginTestScreen";
 import QRScannerScreen from "./screens/QRScannerScreen";
+import ReservationScreen from "./screens/ReservationScreen";
+import TestAlertScreen from "./screens/TestAlertScreen";
+import NotificationTestScreen from "./screens/NotificationTestScreen";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -41,6 +44,12 @@ const AppNavigator: React.FC = () => {
               component={StationDetailsScreen}
             />
             <Stack.Screen name="QRScanner" component={QRScannerScreen} />
+            <Stack.Screen name="Reservation" component={ReservationScreen} />
+            <Stack.Screen name="TestAlert" component={TestAlertScreen} />
+            <Stack.Screen
+              name="NotificationTest"
+              component={NotificationTestScreen}
+            />
             <Stack.Screen name="Support" component={HelpScreen} />
             <Stack.Screen name="Help" component={HelpScreen} />
             <Stack.Screen name="History" component={HistoryScreen} />

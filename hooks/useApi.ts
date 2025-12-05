@@ -211,7 +211,7 @@ export const useTransactionHistory = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await customerAPI.getHistory();
+      const response = await customerAPI.getHistory(3); // Lấy 3 giao dịch gần nhất
       if (response.success && response.data) {
         // Handle both array response and paginated response
         const transactionData = Array.isArray(response.data)

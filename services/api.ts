@@ -4,7 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 // Choose the appropriate URL based on your setup:
 
 // For physical device on same network:
-const API_BASE_URL = "http://192.168.1.9:3000";
+const API_BASE_URL = "http://192.168.1.16:3000";
 
 // For Android emulator:
 // const API_BASE_URL = "http://10.0.2.2:3000";
@@ -130,11 +130,25 @@ class ApiClient {
         headers.Authorization = `Bearer ${this.token}`;
       }
 
+      // Add timeout for upload requests (30 seconds) with fallback
+      let controller: AbortController | undefined;
+      let timeoutId: NodeJS.Timeout | undefined;
+
+      try {
+        controller = new AbortController();
+        const timeout = endpoint.includes("upload") ? 30000 : 10000;
+        timeoutId = setTimeout(() => controller?.abort(), timeout);
+      } catch (e) {
+        console.log("⚠️ AbortController not available, skipping timeout");
+      }
+
       const response = await fetch(url, {
         ...options,
         headers,
+        ...(controller && { signal: controller.signal }),
       });
 
+      if (timeoutId) clearTimeout(timeoutId);
       console.log("📡 Response status:", response.status);
 
       const data = await response.json();
@@ -201,8 +215,8 @@ class ApiClient {
     return this.request("/api/me/profile");
   }
 
-  async getHistory(): Promise<ApiResponse<Transaction[]>> {
-    return this.request("/api/me/history");
+  async getHistory(limit: number = 3): Promise<ApiResponse<Transaction[]>> {
+    return this.request(`/api/me/history?limit=${limit}&offset=0`);
   }
 
   async updateProfile(profileData: {
@@ -220,6 +234,32 @@ class ApiClient {
     return this.request("/api/me/topup", {
       method: "POST",
       body: JSON.stringify({ amount }),
+    });
+  }
+
+  async uploadAvatar(imageUri: string): Promise<ApiResponse> {
+    // Ensure token is loaded
+    if (!this.token) {
+      await this.loadToken();
+    }
+
+    const formData = new FormData();
+    const filename = imageUri.split("/").pop() || "avatar.jpg";
+    const match = /\.(\w+)$/.exec(filename);
+    const type = match ? `image/${match[1]}` : "image/jpeg";
+
+    formData.append("avatar", {
+      uri: imageUri,
+      name: filename,
+      type,
+    } as any);
+
+    return this.request("/api/me/upload-avatar", {
+      method: "POST",
+      body: formData,
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
     });
   }
 
@@ -315,10 +355,11 @@ export const authAPI = {
 
 export const customerAPI = {
   getProfile: () => apiClient.getProfile(),
-  getHistory: () => apiClient.getHistory(),
+  getHistory: (limit: number = 3) => apiClient.getHistory(limit),
   updateProfile: (data: Parameters<typeof apiClient.updateProfile>[0]) =>
     apiClient.updateProfile(data),
   topUpBalance: (amount: number) => apiClient.topUpBalance(amount),
+  uploadAvatar: (imageUri: string) => apiClient.uploadAvatar(imageUri),
 };
 
 export const stationAPI = {
@@ -342,6 +383,23 @@ export const transactionAPI = {
 export const feedbackAPI = {
   sendFeedback: (data: Parameters<typeof apiClient.sendFeedback>[0]) =>
     apiClient.sendFeedback(data),
+};
+
+export const reservationAPI = {
+  createReservation: async (stationId: number): Promise<ApiResponse> => {
+    return apiClient.request("/api/reservations", {
+      method: "POST",
+      body: JSON.stringify({ stationId }),
+    });
+  },
+  getMyReservations: async (): Promise<ApiResponse> => {
+    return apiClient.request("/api/reservations");
+  },
+  cancelReservation: async (reservationId: number): Promise<ApiResponse> => {
+    return apiClient.request(`/api/reservations/${reservationId}`, {
+      method: "DELETE",
+    });
+  },
 };
 
 export default apiClient;

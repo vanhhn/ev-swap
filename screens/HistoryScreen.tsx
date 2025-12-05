@@ -26,12 +26,12 @@ const HistoryItem: React.FC<HistoryItemProps> = ({ transaction }) => {
           {transaction.stationName}
         </Text>
         <Text style={[styles.dateTime, { color: colors.textSecondary }]}>
-          {transaction.date} at {transaction.time}
+          {transaction.date} {transaction.time}
         </Text>
       </View>
       <View style={styles.itemRight}>
         <Text style={[styles.cost, { color: colors.primary }]}>
-          ${transaction.cost.toFixed(2)}
+          {transaction.cost.toLocaleString("vi-VN")}đ
         </Text>
       </View>
     </View>
@@ -64,13 +64,14 @@ const HistoryScreen: React.FC = () => {
           const date = new Date(transaction.transactionTime);
           return {
             id: transaction.id.toString(),
-            stationName: transaction.stationName,
+            stationName:
+              transaction.station?.name || `Trạm ${transaction.stationId}`,
             date: date.toLocaleDateString("vi-VN"),
             time: date.toLocaleTimeString("vi-VN", {
               hour: "2-digit",
               minute: "2-digit",
             }),
-            cost: transaction.cost || 0,
+            cost: transaction.cost || 7000,
           };
         })}
         renderItem={({ item }) => <HistoryItem transaction={item} />}

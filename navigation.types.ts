@@ -21,4 +21,7 @@ export type RootStackParamList = {
   NetworkTest: undefined;
   LoginTest: undefined;
   QRScanner: undefined;
+  Reservation: undefined;
+  TestAlert: undefined;
+  NotificationTest: undefined;
 };

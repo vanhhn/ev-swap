@@ -7,7 +7,7 @@ import {
   ScrollView,
   StyleSheet,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ChevronRightIcon } from "../components/icons";
 import { useTheme, useI18n } from "../contexts";
@@ -36,9 +36,16 @@ const AccountScreen: React.FC<AccountScreenProps> = ({ onLogout }) => {
 
   // Get real user data
   const { user } = useAuth();
-  const { profile, isLoading, error } = useProfile();
+  const { profile, isLoading, error, refetch } = useProfile();
 
   const isDark = theme === "dark";
+
+  // Refetch profile when screen comes into focus (to sync avatar changes)
+  useFocusEffect(
+    React.useCallback(() => {
+      refetch();
+    }, [refetch])
+  );
 
   // Use real user data or fallback values
   const displayName = user?.fullName || profile?.fullName || "Người dùng";
@@ -82,7 +89,9 @@ const AccountScreen: React.FC<AccountScreenProps> = ({ onLogout }) => {
         >
           <Image
             source={{
-              uri: `https://i.pravatar.cc/100?u=${user?.username || "default"}`,
+              uri: profile?.avatarUrl
+                ? `http://192.168.1.16:3000${profile.avatarUrl}`
+                : `https://i.pravatar.cc/100?u=${user?.username || "default"}`,
             }}
             style={styles.avatar}
           />

@@ -6,7 +6,7 @@ import React, {
   ReactNode,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { authAPI, LoginResponse } from "../services/api";
+import { authAPI, customerAPI, LoginResponse } from "../services/api";
 
 interface User {
   id: number;
@@ -133,11 +133,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({
 
   const refreshUser = async () => {
     try {
-      // This would typically fetch updated user data from the server
-      // For now, we'll just reload from storage
-      const userData = await AsyncStorage.getItem("userData");
-      if (userData) {
-        setUser(JSON.parse(userData));
+      console.log("🔄 Refreshing user data from server...");
+      // Fetch updated user data from the server
+      const response = await customerAPI.getProfile();
+      if (response.success && response.data) {
+        const updatedUser = {
+          ...user,
+          ...response.data,
+        };
+        setUser(updatedUser);
+        await AsyncStorage.setItem("userData", JSON.stringify(updatedUser));
+        console.log("✅ User data refreshed:", updatedUser);
       }
     } catch (error) {
       console.error("Refresh user error:", error);

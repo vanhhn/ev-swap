@@ -11,14 +11,22 @@
     "phoneOrCard": "Số điện thoại hoặc ID thẻ",
     "password": "Mật khẩu",
     "loginButton": "Đăng nhập",
+    "loggingIn": "Đang đăng nhập...",
     "forgotPassword": "Quên mật khẩu?",
     "noAccount": "Chưa có tài khoản?",
-    "signUp": "Đăng ký"
+    "signUp": "Đăng ký",
+    "fillAllFields": "Vui lòng điền đầy đủ thông tin",
+    "emptyPhoneOrCard": "Vui lòng nhập số điện thoại hoặc ID thẻ",
+    "emptyPassword": "Vui lòng nhập mật khẩu",
+    "loginError": "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin và thử lại.",
+    "forgotPasswordMessage": "Vui lòng liên hệ bộ phận hỗ trợ để đặt lại mật khẩu."
   },
   "signup": {
     "createAccount": "Tạo tài khoản",
     "subtitle": "Bắt đầu với EV Swap",
     "fullName": "Họ và tên",
+    "phoneNumber": "Số điện thoại",
+    "cardId": "Mã thẻ (Card ID)",
     "phoneOrCard": "Số điện thoại hoặc ID thẻ",
     "password": "Mật khẩu",
     "confirmPassword": "Xác nhận mật khẩu",
@@ -73,7 +81,11 @@
   "common": {
     "back": "Quay lại",
     "confirm": "Xác nhận",
-    "cancel": "Hủy"
+    "cancel": "Hủy",
+    "error": "Lỗi",
+    "success": "Thành công",
+    "warning": "Cảnh báo",
+    "info": "Thông tin"
   },
   "modals": {
     "reserve": {
@@ -127,5 +139,24 @@
     "promo": "Ưu đãi khuyến mãi",
     "reminders": "Nhắc nhở đổi pin",
     "updates": "Cập nhật ứng dụng"
+  },
+  "qrScanner": {
+    "title": "QR Scanner",
+    "subtitle": "Quét QR code ở trạm sạc để bắt đầu đổi pin",
+    "cameraUnavailable": "Camera không khả dụng trên Web",
+    "pointCamera": "Hướng camera vào QR code",
+    "manualInput": "Nhập thủ công",
+    "cancel": "Hủy",
+    "examples": "Ví dụ QR codes:",
+    "station": "Trạm",
+    "loading": "Đang tải...",
+    "noPermission": "Không có quyền truy cập camera",
+    "permissionMessage": "Vui lòng cấp quyền camera trong cài đặt để quét QR code",
+    "back": "Quay lại",
+    "scanInstruction": "Đặt QR code vào khung để quét",
+    "rescan": "Quét lại",
+    "enterStationId": "Nhập Station ID",
+    "enterIdPlaceholder": "Nhập ID trạm (1-6)",
+    "confirm": "Xác nhận"
   }
 }

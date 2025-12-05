@@ -29,7 +29,8 @@ const SignUpScreen: React.FC = () => {
 
   const [formData, setFormData] = useState({
     fullName: "",
-    phoneOrCard: "",
+    phoneNumber: "",
+    cardId: "",
     password: "",
     confirmPassword: "",
   });
@@ -44,9 +45,10 @@ const SignUpScreen: React.FC = () => {
   const handleSubmit = () => {
     setError("");
 
-    const { fullName, phoneOrCard, password, confirmPassword } = formData;
+    const { fullName, phoneNumber, cardId, password, confirmPassword } =
+      formData;
 
-    if (!fullName || !phoneOrCard || !password || !confirmPassword) {
+    if (!fullName || !phoneNumber || !cardId || !password || !confirmPassword) {
       setError(t("signup.errorFieldsRequired"));
       return;
     }
@@ -108,7 +110,7 @@ const SignUpScreen: React.FC = () => {
             autoCapitalize="words"
           />
 
-          {/* Phone/Card Input */}
+          {/* Phone Number Input */}
           <TextInput
             style={[
               styles.input,
@@ -118,10 +120,28 @@ const SignUpScreen: React.FC = () => {
                 color: colors.text,
               },
             ]}
-            placeholder={t("signup.phoneOrCard")}
+            placeholder={t("signup.phoneNumber")}
             placeholderTextColor={colors.textSecondary}
-            value={formData.phoneOrCard}
-            onChangeText={(value) => handleInputChange("phoneOrCard", value)}
+            value={formData.phoneNumber}
+            onChangeText={(value) => handleInputChange("phoneNumber", value)}
+            keyboardType="phone-pad"
+            autoCapitalize="none"
+          />
+
+          {/* Card ID Input */}
+          <TextInput
+            style={[
+              styles.input,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+                color: colors.text,
+              },
+            ]}
+            placeholder={t("signup.cardId")}
+            placeholderTextColor={colors.textSecondary}
+            value={formData.cardId}
+            onChangeText={(value) => handleInputChange("cardId", value)}
             autoCapitalize="none"
           />
 

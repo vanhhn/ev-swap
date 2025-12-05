@@ -7,10 +7,16 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  Image,
+  ActionSheetIOS,
+  Platform,
 } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import Header from "../components/Header";
 import { useTheme, useI18n } from "../contexts";
+import { useAuth } from "../contexts/AuthContext";
 import { useProfile } from "../hooks/useApi";
+import { customerAPI } from "../services/api";
 import {
   Colors,
   Spacing,
@@ -103,12 +109,15 @@ const InputRow: React.FC<InputRowProps> = ({
 const PersonalInfoScreen: React.FC = () => {
   const { theme } = useTheme();
   const { t } = useI18n();
+  const { user } = useAuth();
   const isDark = theme === "dark";
 
   const [isEditing, setIsEditing] = useState(false);
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   // Use real API data
-  const { profile, isLoading, error, updateProfile } = useProfile();
+  const { profile, isLoading, error, updateProfile, refetch } = useProfile();
 
   const [userInfo, setUserInfo] = useState({
     name: "",
@@ -127,6 +136,11 @@ const PersonalInfoScreen: React.FC = () => {
       };
       setUserInfo(newUserInfo);
       setOriginalUserInfo(newUserInfo);
+
+      // Set avatar from profile
+      if (profile.avatarUrl) {
+        setAvatarUri(profile.avatarUrl);
+      }
     }
   }, [profile]);
 
@@ -152,6 +166,108 @@ const PersonalInfoScreen: React.FC = () => {
       }
     } catch (err) {
       Alert.alert("Lỗi", "Có lỗi xảy ra khi cập nhật thông tin");
+    }
+  };
+
+  const requestPermissions = async () => {
+    const cameraPermission = await ImagePicker.requestCameraPermissionsAsync();
+    const mediaPermission =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+    return cameraPermission.granted && mediaPermission.granted;
+  };
+
+  const pickImage = async (useCamera: boolean) => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) {
+      Alert.alert(
+        "Quyền truy cập",
+        "Cần cấp quyền camera và thư viện ảnh để sử dụng tính năng này"
+      );
+      return;
+    }
+
+    const result = useCamera
+      ? await ImagePicker.launchCameraAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.8,
+        })
+      : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions.Images,
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.8,
+        });
+
+    if (!result.canceled && result.assets[0]) {
+      const localUri = result.assets[0].uri;
+      // Show local image immediately for better UX
+      setAvatarUri(localUri);
+      setIsUploading(true);
+
+      try {
+        console.log("Uploading avatar...", localUri);
+        const response = await customerAPI.uploadAvatar(localUri);
+        console.log("Upload response:", response);
+
+        if (response.success) {
+          // Refresh profile to get server avatar URL
+          await refetch();
+          Alert.alert("Thành công", "Ảnh đại diện đã được lưu!");
+        } else {
+          // Revert to old avatar on error
+          setAvatarUri(profile?.avatarUrl || null);
+          Alert.alert(
+            "Lỗi upload",
+            response.message || response.error || "Không thể upload ảnh"
+          );
+        }
+      } catch (error: any) {
+        console.error("Upload error:", error);
+        setAvatarUri(profile?.avatarUrl || null);
+
+        let errorMessage = "Có lỗi xảy ra khi upload ảnh";
+        if (error.message?.includes("aborted")) {
+          errorMessage = "Upload timeout. Vui lòng thử lại.";
+        } else if (error.message?.includes("Network")) {
+          errorMessage = "Lỗi kết nối mạng. Kiểm tra kết nối và thử lại.";
+        } else if (error.message) {
+          errorMessage = error.message;
+        }
+
+        Alert.alert("Lỗi", errorMessage);
+      } finally {
+        setIsUploading(false);
+      }
+    }
+  };
+
+  const showImagePicker = () => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ["Hủy", "Chụp ảnh", "Chọn từ thư viện"],
+          cancelButtonIndex: 0,
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) {
+            pickImage(true);
+          } else if (buttonIndex === 2) {
+            pickImage(false);
+          }
+        }
+      );
+    } else {
+      Alert.alert(
+        "Chọn ảnh đại diện",
+        "Bạn muốn chụp ảnh mới hay chọn từ thư viện?",
+        [
+          { text: "Hủy", style: "cancel" },
+          { text: "Chụp ảnh", onPress: () => pickImage(true) },
+          { text: "Chọn từ thư viện", onPress: () => pickImage(false) },
+        ]
+      );
     }
   };
 
@@ -183,6 +299,48 @@ const PersonalInfoScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Avatar Section */}
+        <View style={styles.avatarSection}>
+          <TouchableOpacity
+            onPress={showImagePicker}
+            style={styles.avatarContainer}
+            activeOpacity={0.8}
+            disabled={isUploading}
+          >
+            <Image
+              source={{
+                uri:
+                  avatarUri &&
+                  (avatarUri.startsWith("http") || avatarUri.startsWith("file"))
+                    ? avatarUri
+                    : avatarUri
+                    ? `http://192.168.1.9:3000${avatarUri}`
+                    : `https://i.pravatar.cc/150?u=${
+                        user?.username || "default"
+                      }`,
+              }}
+              style={styles.avatar}
+            />
+            <View
+              style={[
+                styles.avatarOverlay,
+                {
+                  backgroundColor: isDark
+                    ? "rgba(0,0,0,0.6)"
+                    : "rgba(0,0,0,0.4)",
+                },
+              ]}
+            >
+              <Text style={styles.avatarOverlayText}>
+                {isUploading ? "⏳" : "📷"}
+              </Text>
+              <Text style={styles.avatarOverlayLabel}>
+                {isUploading ? "Đang tải..." : "Đổi ảnh"}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
         <View
           style={[
             styles.infoCard,
@@ -330,6 +488,39 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: Spacing.md,
+  },
+  avatarSection: {
+    alignItems: "center",
+    marginBottom: Spacing.lg,
+  },
+  avatarContainer: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    overflow: "hidden",
+    position: "relative",
+  },
+  avatar: {
+    width: "100%",
+    height: "100%",
+  },
+  avatarOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatarOverlayText: {
+    fontSize: 32,
+    marginBottom: 4,
+  },
+  avatarOverlayLabel: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.xs,
+    fontWeight: FontWeights.semibold,
   },
   infoCard: {
     borderRadius: BorderRadius.lg,

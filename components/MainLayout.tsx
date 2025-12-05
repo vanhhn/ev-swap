@@ -35,10 +35,7 @@ const MainLayout: React.FC<MainLayoutProps> = ({ onLogout }) => {
         },
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarLabelStyle: {
-          fontSize: FontSizes.xs,
-          marginTop: 4,
-        },
+        tabBarShowLabel: false,
       }}
     >
       <Tab.Screen

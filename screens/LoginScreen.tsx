@@ -16,6 +16,8 @@ import { Svg, Path, Line } from "react-native-svg";
 import { EyeIcon, EyeOffIcon } from "../components/icons";
 import { useTheme, useI18n } from "../contexts";
 import { useAuth } from "../contexts/AuthContext";
+import CustomAlert from "../components/CustomAlert";
+import { useAlert } from "../hooks/useAlert";
 import {
   Colors,
   Spacing,
@@ -41,11 +43,23 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
   const { theme } = useTheme();
   const { t } = useI18n();
   const { login } = useAuth();
+  const { showAlert, hideAlert, alertConfig } = useAlert();
   const isDark = theme === "dark";
 
   const handleLogin = async () => {
-    if (!phoneOrCard.trim() || !password.trim()) {
-      Alert.alert(t("common.error"), t("login.fillAllFields"));
+    // Kiểm tra từng trường để đưa ra thông báo cụ thể
+    if (!phoneOrCard.trim() && !password.trim()) {
+      showAlert("", t("login.fillAllFields"));
+      return;
+    }
+
+    if (!phoneOrCard.trim()) {
+      showAlert("", t("login.emptyPhoneOrCard"));
+      return;
+    }
+
+    if (!password.trim()) {
+      showAlert("", t("login.emptyPassword"));
       return;
     }
 
@@ -60,24 +74,18 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
         onLogin();
       } else {
         console.log("🔐 LoginScreen: Login failed:", result.message);
-        Alert.alert(
-          t("common.error") || "Lỗi",
-          result.message || "Đăng nhập thất bại"
-        );
+        showAlert("", result.message || t("login.loginError"));
       }
     } catch (error) {
       console.error("🔐 LoginScreen: Login error:", error);
-      Alert.alert(
-        t("common.error") || "Lỗi",
-        t("login.loginError") || "Có lỗi xảy ra khi đăng nhập"
-      );
+      showAlert("", t("login.loginError"));
     } finally {
       setIsLoading(false);
     }
   };
 
   const handleForgotPassword = () => {
-    Alert.alert(t("login.forgotPassword"), t("login.forgotPasswordMessage"));
+    showAlert("", t("login.forgotPasswordMessage"));
   };
 
   return (
@@ -268,9 +276,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
                   { color: isDark ? "#000000" : "#FFFFFF" },
                 ]}
               >
-                {isLoading
-                  ? t("common.loading") || "Đang đăng nhập..."
-                  : t("login.loginButton")}
+                {isLoading ? t("login.loggingIn") : t("login.loginButton")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -396,6 +402,14 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ onLogin }) => {
           )}
         </View>
       </ScrollView>
+
+      <CustomAlert
+        visible={alertConfig.visible}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        buttons={alertConfig.buttons}
+        onDismiss={hideAlert}
+      />
     </KeyboardAvoidingView>
   );
 };

@@ -8,6 +8,8 @@ import {
   RefreshControl,
   Alert,
   Dimensions,
+  Linking,
+  Platform,
 } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { useNavigation } from "@react-navigation/native";
@@ -27,15 +29,13 @@ import type { RootStackParamList } from "../navigation.types";
 
 interface StationCardProps {
   station: Station;
-  onSelect: (id: string) => void;
-  onNavigate: (latitude: number, longitude: number, name: string) => void;
+  onSelect: (station: Station) => void;
   isDark: boolean;
 }
 
 const StationCard: React.FC<StationCardProps> = ({
   station,
   onSelect,
-  onNavigate,
   isDark,
 }) => {
   const isAvailable = station.availableBatteries > 0;
@@ -43,112 +43,88 @@ const StationCard: React.FC<StationCardProps> = ({
   const statusText = isAvailable ? "Có sẵn" : "Hết pin";
 
   return (
-    <View style={{ marginBottom: 12 }}>
-      <TouchableOpacity
-        onPress={() => onSelect(station.id)}
-        style={[
-          styles.stationCard,
-          {
-            backgroundColor: isDark
-              ? Colors.dark.surface
-              : Colors.light.surface,
-            borderLeftWidth: 4,
-            borderLeftColor: isAvailable
-              ? Colors.light.success
-              : Colors.light.error,
-          },
-        ]}
-        activeOpacity={0.7}
-      >
-        <View style={styles.stationInfo}>
-          <View style={styles.stationHeader}>
-            <Text
-              style={[
-                styles.stationName,
-                {
-                  color: isDark
-                    ? Colors.dark.onSurface
-                    : Colors.light.onSurface,
-                },
-              ]}
-            >
-              {station.name}
-            </Text>
-            <Text style={styles.statusIcon}>{statusIcon}</Text>
-          </View>
+    <TouchableOpacity
+      onPress={() => onSelect(station)}
+      style={[
+        styles.stationCard,
+        {
+          backgroundColor: isDark ? Colors.dark.surface : Colors.light.surface,
+          borderLeftWidth: 4,
+          borderLeftColor: isAvailable
+            ? Colors.light.success
+            : Colors.light.error,
+        },
+      ]}
+      activeOpacity={0.7}
+    >
+      <View style={styles.stationInfo}>
+        <View style={styles.stationHeader}>
           <Text
             style={[
-              styles.stationAddress,
+              styles.stationName,
               {
-                color: isDark
-                  ? Colors.dark.textSecondary
-                  : Colors.light.textSecondary,
+                color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
               },
             ]}
           >
-            📍 {station.address}
+            {station.name}
           </Text>
-          <Text
-            style={[
-              styles.stationDistance,
-              {
-                color: isDark
-                  ? Colors.dark.textSecondary
-                  : Colors.light.textSecondary,
-              },
-            ]}
-          >
-            🚗 {station.distance.toFixed(1)} km • {statusText}
-          </Text>
+          <Text style={styles.statusIcon}>{statusIcon}</Text>
         </View>
-        <View style={styles.stationAvailability}>
-          <Text
-            style={[
-              styles.availabilityCount,
-              {
-                color: isAvailable
-                  ? isDark
-                    ? Colors.dark.primary
-                    : Colors.light.primary
-                  : Colors.light.error,
-              },
-            ]}
-          >
-            {station.availableBatteries}/{station.totalSlots}
-          </Text>
-          <Text
-            style={[
-              styles.availabilityLabel,
-              {
-                color: isDark
-                  ? Colors.dark.textSecondary
-                  : Colors.light.textSecondary,
-              },
-            ]}
-          >
-            Pin có sẵn
-          </Text>
-        </View>
-      </TouchableOpacity>
-
-      {/* Navigation Button */}
-      <TouchableOpacity
-        onPress={() =>
-          onNavigate(station.latitude, station.longitude, station.name)
-        }
-        style={[
-          styles.navigationButton,
-          {
-            backgroundColor: isDark
-              ? Colors.dark.primary
-              : Colors.light.primary,
-          },
-        ]}
-        activeOpacity={0.8}
-      >
-        <Text style={styles.navigationButtonText}>🧭 Chỉ đường đến đây</Text>
-      </TouchableOpacity>
-    </View>
+        <Text
+          style={[
+            styles.stationAddress,
+            {
+              color: isDark
+                ? Colors.dark.textSecondary
+                : Colors.light.textSecondary,
+            },
+          ]}
+        >
+          📍 {station.address}
+        </Text>
+        <Text
+          style={[
+            styles.stationDistance,
+            {
+              color: isDark
+                ? Colors.dark.textSecondary
+                : Colors.light.textSecondary,
+            },
+          ]}
+        >
+          🚗 {station.distance.toFixed(1)} km • {statusText}
+        </Text>
+      </View>
+      <View style={styles.stationAvailability}>
+        <Text
+          style={[
+            styles.availabilityCount,
+            {
+              color: isAvailable
+                ? isDark
+                  ? Colors.dark.primary
+                  : Colors.light.primary
+                : Colors.light.error,
+            },
+          ]}
+        >
+          {station.availableBatteries}/{station.totalSlots}
+        </Text>
+        <Text
+          style={[
+            styles.availabilityLabel,
+            {
+              color: isDark
+                ? Colors.dark.textSecondary
+                : Colors.light.textSecondary,
+            },
+          ]}
+        >
+          Pin có sẵn
+        </Text>
+      </View>
+    </TouchableOpacity>
   );
 };
 
@@ -232,27 +208,48 @@ const MapScreen = () => {
     })();
   }, []);
 
-  const handleSelectStation = (id: string) => {
-    navigation.navigate("StationDetails", { id });
+  const handleSelectStation = (station: {
+    id: string;
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  }) => {
+    Alert.alert("🗺️ Dẫn đường", `Bạn muốn đi đến ${station.name}?`, [
+      {
+        text: "Hủy",
+        style: "cancel",
+      },
+      {
+        text: "Mở Google Maps",
+        onPress: () => {
+          // Use address for better navigation
+          const destination = encodeURIComponent(station.address);
+          const label = encodeURIComponent(station.name);
+
+          const url = Platform.select({
+            ios: `maps://app?daddr=${destination}&q=${label}`,
+            android: `google.navigation:q=${destination}`,
+          });
+
+          Linking.openURL(url!).catch(() => {
+            // Fallback to web URL
+            const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+            Linking.openURL(webUrl);
+          });
+        },
+      },
+    ]);
   };
 
-  const handleNavigateToStation = (
-    latitude: number,
-    longitude: number,
-    name: string
-  ) => {
-    // Zoom to station on map
-    if (mapRef.current) {
-      mapRef.current.animateToRegion(
-        {
-          latitude,
-          longitude,
-          latitudeDelta: 0.01,
-          longitudeDelta: 0.01,
-        },
-        1000
-      );
-    }
+  const handleMarkerPress = (station: {
+    id: string;
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  }) => {
+    handleSelectStation(station);
   };
 
   // Tính khoảng cách và sắp xếp các trạm
@@ -339,20 +336,7 @@ const MapScreen = () => {
                 station.availableBatteries
               }/${station.totalSlots} pin`}
               pinColor={station.availableBatteries > 0 ? "green" : "red"}
-              onPress={() => {
-                // Zoom to this marker
-                if (mapRef.current) {
-                  mapRef.current.animateToRegion(
-                    {
-                      latitude: station.latitude,
-                      longitude: station.longitude,
-                      latitudeDelta: 0.01,
-                      longitudeDelta: 0.01,
-                    },
-                    1000
-                  );
-                }
-              }}
+              onPress={() => handleMarkerPress(station)}
             />
           ))}
         </MapView>
@@ -401,7 +385,6 @@ const MapScreen = () => {
               <StationCard
                 station={item}
                 onSelect={handleSelectStation}
-                onNavigate={handleNavigateToStation}
                 isDark={isDark}
               />
             )}
@@ -507,25 +490,6 @@ const styles = StyleSheet.create({
   },
   availabilityLabel: {
     fontSize: FontSizes.xs,
-  },
-  navigationButton: {
-    backgroundColor: Colors.light.primary,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.md,
-    alignItems: "center",
-    marginTop: -8,
-    marginBottom: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  navigationButtonText: {
-    color: "#FFFFFF",
-    fontSize: FontSizes.sm,
-    fontWeight: FontWeights.semibold,
   },
   loadingContainer: {
     flex: 1,

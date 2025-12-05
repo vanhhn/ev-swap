@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -6,10 +6,14 @@ import {
   StyleSheet,
   Alert,
   Platform,
+  TextInput,
+  Modal,
 } from "react-native";
+import { Camera, CameraView } from "expo-camera";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useTheme, useI18n } from "../contexts";
+import { useAuth } from "../contexts/AuthContext";
 import { useProfile } from "../hooks/useApi";
 import { transactionAPI } from "../services/api";
 import {
@@ -27,48 +31,63 @@ const QRScannerScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { theme } = useTheme();
   const { t } = useI18n();
+  const { user, refreshUser } = useAuth();
   const { profile, refetch: refetchProfile } = useProfile();
   const isDark = theme === "dark";
   const [scanning, setScanning] = useState(false);
+  const [hasPermission, setHasPermission] = useState<boolean | null>(null);
+  const [scanned, setScanned] = useState(false);
+  const [showManualInput, setShowManualInput] = useState(false);
+  const [manualStationId, setManualStationId] = useState("");
+
+  // Request camera permission
+  useEffect(() => {
+    (async () => {
+      if (Platform.OS !== "web") {
+        const { status } = await Camera.requestCameraPermissionsAsync();
+        setHasPermission(status === "granted");
+      }
+    })();
+  }, []);
 
   // Simulate QR scan for web/development
   const handleManualInput = () => {
-    Alert.prompt(
-      "Nhập Station ID",
-      "Nhập ID của trạm (1-6)",
-      [
-        {
-          text: "Hủy",
-          style: "cancel",
-        },
-        {
-          text: "OK",
-          onPress: (stationId?: string) => {
-            if (stationId) {
-              handleQRCodeScanned(stationId);
-            }
-          },
-        },
-      ],
-      "plain-text"
-    );
+    setShowManualInput(true);
+  };
+
+  const handleManualSubmit = () => {
+    if (manualStationId) {
+      handleQRCodeScanned(`STATION_${manualStationId}`);
+      setShowManualInput(false);
+      setManualStationId("");
+    }
+  };
+
+  const handleBarcodeScanned = ({ data }: { data: string }) => {
+    if (!scanned) {
+      setScanned(true);
+      handleQRCodeScanned(data);
+    }
   };
 
   const handleQRCodeScanned = async (data: string) => {
     setScanning(false);
+    setScanned(true);
 
     try {
       // Parse QR data - format: STATION_{id}
       const stationId = parseInt(data.replace("STATION_", ""));
 
       if (isNaN(stationId)) {
-        Alert.alert("Lỗi", "QR code không hợp lệ");
+        Alert.alert("Lỗi", "QR code không hợp lệ", [
+          { text: "OK", onPress: () => setScanned(false) },
+        ]);
         return;
       }
 
       // Check balance first
       const userBalance = profile?.balance || 0;
-      const swapCost = 5000;
+      const swapCost = 7000;
 
       if (userBalance < swapCost) {
         Alert.alert(
@@ -77,41 +96,94 @@ const QRScannerScreen = () => {
           [
             {
               text: "Nạp tiền",
-              onPress: () => navigation.navigate("Main", { screen: "Wallet" }),
+              onPress: () => {
+                navigation.navigate("Main", { screen: "Wallet" });
+                setScanned(false);
+              },
             },
-            { text: "Đóng", style: "cancel" },
+            { text: "Đóng", style: "cancel", onPress: () => setScanned(false) },
           ]
         );
         return;
       }
 
-      // Start battery swap transaction
-      const result = await transactionAPI.startBatterySwap(stationId);
+      // Show welcome message first
+      Alert.alert(
+        `🎉 Chào mừng bạn đến với Trạm ${stationId}!`,
+        `Bạn có muốn đổi pin không?\n\nPhí đổi pin: ${swapCost.toLocaleString()}đ\nSố dư hiện tại: ${userBalance.toLocaleString()}đ`,
+        [
+          {
+            text: "Hủy",
+            style: "cancel",
+            onPress: () => setScanned(false),
+          },
+          {
+            text: "Xác nhận đổi pin",
+            onPress: async () => {
+              try {
+                console.log(
+                  `🔄 Bắt đầu giao dịch - Số dư hiện tại: ${userBalance}đ`
+                );
 
-      if (result.success && result.data) {
-        // Refresh profile to update balance
-        await refetchProfile();
+                // Start battery swap transaction
+                const result = await transactionAPI.startBatterySwap(stationId);
 
-        Alert.alert(
-          "✅ Thành công",
-          `Quét trạm thành công!\nTrạm ID: ${stationId}\nPhí đổi pin: ${swapCost.toLocaleString()}đ\n\nVui lòng chọn pin tại trạm!`,
-          [
-            {
-              text: "Xem chi tiết",
-              onPress: () => {
-                navigation.navigate("StationDetails", {
-                  id: stationId.toString(),
-                });
-              },
+                if (result.success && result.data) {
+                  console.log(
+                    "✅ Giao dịch thành công, đang refresh profile..."
+                  );
+
+                  // Refresh both AuthContext user and Profile
+                  await Promise.all([refreshUser(), refetchProfile()]);
+
+                  // Delay để đảm bảo state đã cập nhật hoàn toàn
+                  await new Promise((resolve) => setTimeout(resolve, 500));
+
+                  console.log(
+                    `💰 Đã trừ ${swapCost}đ - Kiểm tra số dư mới trên trang chủ`
+                  );
+
+                  // Show success message
+                  Alert.alert(
+                    "✅ Đổi pin thành công!",
+                    `Đã trừ ${swapCost.toLocaleString(
+                      "vi-VN"
+                    )}đ\n\nVui lòng lấy pin tại khay số ${
+                      result.data.slotNumber || "N/A"
+                    }`,
+                    [
+                      {
+                        text: "OK",
+                        onPress: () => {
+                          setScanned(false);
+                          navigation.goBack();
+                        },
+                      },
+                    ]
+                  );
+                } else {
+                  console.error("❌ Giao dịch thất bại:", result.message);
+                  Alert.alert(
+                    "Lỗi",
+                    result.message || "Không thể bắt đầu giao dịch",
+                    [{ text: "OK", onPress: () => setScanned(false) }]
+                  );
+                }
+              } catch (error) {
+                console.error("Transaction error:", error);
+                Alert.alert("Lỗi", "Có lỗi xảy ra khi thực hiện giao dịch", [
+                  { text: "OK", onPress: () => setScanned(false) },
+                ]);
+              }
             },
-          ]
-        );
-      } else {
-        Alert.alert("Lỗi", result.message || "Không thể bắt đầu giao dịch");
-      }
+          },
+        ]
+      );
     } catch (error) {
       console.error("QR Scan error:", error);
-      Alert.alert("Lỗi", "Có lỗi xảy ra khi quét QR code");
+      Alert.alert("Lỗi", "Có lỗi xảy ra khi quét QR code", [
+        { text: "OK", onPress: () => setScanned(false) },
+      ]);
     }
   };
 
@@ -137,7 +209,7 @@ const QRScannerScreen = () => {
               },
             ]}
           >
-            📱 QR Scanner
+            📱 {t("qrScanner.title")}
           </Text>
           <Text
             style={[
@@ -149,7 +221,7 @@ const QRScannerScreen = () => {
               },
             ]}
           >
-            Quét QR code ở trạm sạc để bắt đầu đổi pin
+            {t("qrScanner.subtitle")}
           </Text>
 
           <View style={styles.qrFrame}>
@@ -161,7 +233,7 @@ const QRScannerScreen = () => {
             <Text
               style={[styles.qrSubtext, { color: Colors.light.textSecondary }]}
             >
-              Camera không khả dụng trên Web
+              {t("qrScanner.cameraUnavailable")}
             </Text>
           </View>
 
@@ -176,7 +248,9 @@ const QRScannerScreen = () => {
             ]}
             onPress={handleManualInput}
           >
-            <Text style={styles.scanButtonText}>⌨️ Nhập thủ công</Text>
+            <Text style={styles.scanButtonText}>
+              ⌨️ {t("qrScanner.manualInput")}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -193,7 +267,7 @@ const QRScannerScreen = () => {
                 },
               ]}
             >
-              Hủy
+              {t("qrScanner.cancel")}
             </Text>
           </TouchableOpacity>
 
@@ -209,7 +283,7 @@ const QRScannerScreen = () => {
                 },
               ]}
             >
-              Ví dụ QR codes:
+              {t("qrScanner.examples")}
             </Text>
             {[1, 2, 3, 4, 5, 6].map((id) => (
               <TouchableOpacity
@@ -234,86 +308,157 @@ const QRScannerScreen = () => {
                     },
                   ]}
                 >
-                  📍 Trạm {id}
+                  📍 {t("qrScanner.station")} {id}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
+
+          {/* Manual Input Modal */}
+          <Modal
+            visible={showManualInput}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setShowManualInput(false)}
+          >
+            <View style={styles.modalOverlay}>
+              <View
+                style={[
+                  styles.modalContent,
+                  {
+                    backgroundColor: isDark
+                      ? Colors.dark.surface
+                      : Colors.light.surface,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.modalTitle,
+                    {
+                      color: isDark
+                        ? Colors.dark.onSurface
+                        : Colors.light.onSurface,
+                    },
+                  ]}
+                >
+                  {t("qrScanner.enterStationId")}
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: isDark
+                        ? Colors.dark.background
+                        : Colors.light.background,
+                      borderColor: isDark
+                        ? Colors.dark.border
+                        : Colors.light.border,
+                      color: isDark ? Colors.dark.text : Colors.light.text,
+                    },
+                  ]}
+                  placeholder={t("qrScanner.enterIdPlaceholder")}
+                  placeholderTextColor={
+                    isDark
+                      ? Colors.dark.textSecondary
+                      : Colors.light.textSecondary
+                  }
+                  value={manualStationId}
+                  onChangeText={setManualStationId}
+                  keyboardType="number-pad"
+                />
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={[styles.modalButton, styles.modalCancelButton]}
+                    onPress={() => {
+                      setShowManualInput(false);
+                      setManualStationId("");
+                    }}
+                  >
+                    <Text style={styles.modalCancelText}>
+                      {t("qrScanner.cancel")}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.modalButton,
+                      styles.modalSubmitButton,
+                      {
+                        backgroundColor: isDark
+                          ? Colors.dark.primary
+                          : Colors.light.primary,
+                      },
+                    ]}
+                    onPress={handleManualSubmit}
+                  >
+                    <Text style={styles.modalSubmitText}>
+                      {t("qrScanner.confirm")}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
         </View>
       </View>
     );
   }
 
-  // For native platforms, use actual camera (placeholder for now)
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: isDark
-            ? Colors.dark.background
-            : Colors.light.background,
-        },
-      ]}
-    >
-      <View style={styles.content}>
-        <Text
-          style={[
-            styles.title,
-            {
-              color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
-            },
-          ]}
-        >
-          📱 QR Scanner
-        </Text>
-        <Text
-          style={[
-            styles.subtitle,
-            {
-              color: isDark
-                ? Colors.dark.textSecondary
-                : Colors.light.textSecondary,
-            },
-          ]}
-        >
-          Quét QR code ở trạm sạc để bắt đầu đổi pin
-        </Text>
-
-        <View style={styles.qrFrame}>
-          <View style={styles.cornerTopLeft} />
-          <View style={styles.cornerTopRight} />
-          <View style={styles.cornerBottomLeft} />
-          <View style={styles.cornerBottomRight} />
-          <Text style={styles.qrText}>📷</Text>
-          <Text
-            style={[styles.qrSubtext, { color: Colors.light.textSecondary }]}
-          >
-            Hướng camera vào QR code
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.scanButton,
-            {
-              backgroundColor: isDark
-                ? Colors.dark.primary
-                : Colors.light.primary,
-            },
-          ]}
-          onPress={handleManualInput}
-        >
-          <Text style={styles.scanButtonText}>⌨️ Nhập thủ công</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.cancelButton}
-          onPress={() => navigation.goBack()}
-        >
+  // For native platforms, use actual camera
+  if (Platform.OS !== "web" && hasPermission === null) {
+    return (
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: isDark
+              ? Colors.dark.background
+              : Colors.light.background,
+          },
+        ]}
+      >
+        <View style={styles.content}>
           <Text
             style={[
-              styles.cancelButtonText,
+              styles.title,
+              {
+                color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
+              },
+            ]}
+          >
+            🔄 {t("qrScanner.loading")}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (Platform.OS !== "web" && hasPermission === false) {
+    return (
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: isDark
+              ? Colors.dark.background
+              : Colors.light.background,
+          },
+        ]}
+      >
+        <View style={styles.content}>
+          <Text
+            style={[
+              styles.title,
+              {
+                color: isDark ? Colors.dark.onSurface : Colors.light.onSurface,
+              },
+            ]}
+          >
+            ⚠️ {t("qrScanner.noPermission")}
+          </Text>
+          <Text
+            style={[
+              styles.subtitle,
               {
                 color: isDark
                   ? Colors.dark.textSecondary
@@ -321,12 +466,211 @@ const QRScannerScreen = () => {
               },
             ]}
           >
-            Hủy
+            {t("qrScanner.permissionMessage")}
           </Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.scanButton,
+              {
+                backgroundColor: isDark
+                  ? Colors.dark.primary
+                  : Colors.light.primary,
+              },
+            ]}
+            onPress={handleManualInput}
+          >
+            <Text style={styles.scanButtonText}>
+              ⌨️ {t("qrScanner.manualInput")}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={() => navigation.goBack()}
+          >
+            <Text
+              style={[
+                styles.cancelButtonText,
+                {
+                  color: isDark
+                    ? Colors.dark.textSecondary
+                    : Colors.light.textSecondary,
+                },
+              ]}
+            >
+              {t("qrScanner.back")}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
-  );
+    );
+  }
+
+  if (Platform.OS !== "web" && hasPermission) {
+    return (
+      <View style={styles.container}>
+        <CameraView
+          style={StyleSheet.absoluteFillObject}
+          facing="back"
+          onBarcodeScanned={scanned ? undefined : handleBarcodeScanned}
+          barcodeScannerSettings={{
+            barcodeTypes: ["qr"],
+          }}
+        />
+        <View style={styles.overlay}>
+          <View style={styles.header}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={() => navigation.goBack()}
+            >
+              <Text style={styles.backButtonText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.scanArea}>
+            <View style={styles.qrFrameCamera}>
+              <View style={styles.cornerTopLeft} />
+              <View style={styles.cornerTopRight} />
+              <View style={styles.cornerBottomLeft} />
+              <View style={styles.cornerBottomRight} />
+            </View>
+            <Text style={styles.scanInstruction}>
+              {t("qrScanner.scanInstruction")}
+            </Text>
+          </View>
+
+          <View style={styles.footer}>
+            <TouchableOpacity
+              style={[
+                styles.manualButton,
+                {
+                  backgroundColor: isDark
+                    ? Colors.dark.surface
+                    : Colors.light.surface,
+                },
+              ]}
+              onPress={handleManualInput}
+            >
+              <Text
+                style={[
+                  styles.manualButtonText,
+                  {
+                    color: isDark
+                      ? Colors.dark.onSurface
+                      : Colors.light.onSurface,
+                  },
+                ]}
+              >
+                ⌨️ {t("qrScanner.manualInput")}
+              </Text>
+            </TouchableOpacity>
+            {scanned && (
+              <TouchableOpacity
+                style={[
+                  styles.rescanButton,
+                  {
+                    backgroundColor: isDark
+                      ? Colors.dark.primary
+                      : Colors.light.primary,
+                  },
+                ]}
+                onPress={() => setScanned(false)}
+              >
+                <Text style={styles.rescanButtonText}>
+                  🔄 {t("qrScanner.rescan")}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
+        {/* Manual Input Modal */}
+        <Modal
+          visible={showManualInput}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowManualInput(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View
+              style={[
+                styles.modalContent,
+                {
+                  backgroundColor: isDark
+                    ? Colors.dark.surface
+                    : Colors.light.surface,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.modalTitle,
+                  {
+                    color: isDark
+                      ? Colors.dark.onSurface
+                      : Colors.light.onSurface,
+                  },
+                ]}
+              >
+                {t("qrScanner.enterStationId")}
+              </Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: isDark
+                      ? Colors.dark.background
+                      : Colors.light.background,
+                    borderColor: isDark
+                      ? Colors.dark.border
+                      : Colors.light.border,
+                    color: isDark ? Colors.dark.text : Colors.light.text,
+                  },
+                ]}
+                placeholder={t("qrScanner.enterIdPlaceholder")}
+                placeholderTextColor={
+                  isDark
+                    ? Colors.dark.textSecondary
+                    : Colors.light.textSecondary
+                }
+                value={manualStationId}
+                onChangeText={setManualStationId}
+                keyboardType="number-pad"
+              />
+              <View style={styles.modalButtons}>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.modalCancelButton]}
+                  onPress={() => {
+                    setShowManualInput(false);
+                    setManualStationId("");
+                  }}
+                >
+                  <Text style={styles.modalCancelText}>
+                    {t("qrScanner.cancel")}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.modalButton,
+                    styles.modalSubmitButton,
+                    {
+                      backgroundColor: isDark
+                        ? Colors.dark.primary
+                        : Colors.light.primary,
+                    },
+                  ]}
+                  onPress={handleManualSubmit}
+                >
+                  <Text style={styles.modalSubmitText}>
+                    {t("qrScanner.confirm")}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
+      </View>
+    );
+  }
 };
 
 const styles = StyleSheet.create({
@@ -450,6 +794,128 @@ const styles = StyleSheet.create({
   },
   exampleText: {
     fontSize: FontSizes.sm,
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: "transparent",
+  },
+  header: {
+    padding: Spacing.lg,
+    alignItems: "flex-end",
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  backButtonText: {
+    color: "#FFFFFF",
+    fontSize: 24,
+    fontWeight: FontWeights.bold,
+  },
+  scanArea: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  qrFrameCamera: {
+    width: 250,
+    height: 250,
+    position: "relative",
+  },
+  scanInstruction: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.base,
+    marginTop: Spacing.lg,
+    textAlign: "center",
+    backgroundColor: "rgba(0,0,0,0.5)",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+  footer: {
+    padding: Spacing.lg,
+    alignItems: "center",
+  },
+  manualButton: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    marginBottom: Spacing.sm,
+    minWidth: 200,
+    alignItems: "center",
+  },
+  manualButtonText: {
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.bold,
+  },
+  rescanButton: {
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.xl,
+    borderRadius: BorderRadius.lg,
+    minWidth: 200,
+    alignItems: "center",
+  },
+  rescanButtonText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.bold,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContent: {
+    width: "80%",
+    borderRadius: BorderRadius.xl,
+    padding: Spacing.xl,
+  },
+  modalTitle: {
+    fontSize: FontSizes.xl,
+    fontWeight: FontWeights.bold,
+    marginBottom: Spacing.lg,
+    textAlign: "center",
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: BorderRadius.md,
+    padding: Spacing.md,
+    fontSize: FontSizes.base,
+    marginBottom: Spacing.lg,
+  },
+  modalButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
+  },
+  modalCancelButton: {
+    backgroundColor: "transparent",
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    marginRight: Spacing.sm,
+  },
+  modalCancelText: {
+    color: Colors.light.textSecondary,
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.semibold,
+  },
+  modalSubmitButton: {
+    marginLeft: Spacing.sm,
+  },
+  modalSubmitText: {
+    color: "#FFFFFF",
+    fontSize: FontSizes.base,
+    fontWeight: FontWeights.bold,
   },
 });
 
